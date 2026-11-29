@@ -212,3 +212,59 @@ All 92,281 AU records (`data/sample/au_records.jsonl`, 1.5 GB: AU records averag
 6. **Australia is cleaner but different:** 28% noise (vs 65% globally), but a quarter of the rest is ISP lines, and much of the nameable remainder is government or universities (excluded by the default ICP).
 7. **Data-quality gotcha:** 8 AU records contain invalid Unicode (lone surrogates) that `orjson` rejects; the pipeline must fall back to a tolerant parser instead of crashing.
 8. **Default/placeholder certificates** ("MyCompany", "NA", "none") are themselves a hygiene signal.
+9. **27% of AU records are duplicates** of the same IP:port; counts must be deduplicated.
+10. **The best leads came from rare protocol fields**, not the common ones: on-prem Exchange versions and NTLM leaks name real mid-market companies with concrete gaps.
+11. **A medical practice's internal domain leaked over exposed RDP** (`underwoodfamilydoctors.local`): value-at-risk + exposure + attribution in a single record.
+12. **35% of VPN endpoints allow IKE aggressive mode.**
+13. **Certificate "issued recently" is mostly auto-renewal noise**, not a change event.
+
+## 14. Full field sweep (all 6,748 field paths, Australian records)
+
+Method: walked every nested field (to depth 3) in all 92,281 AU records (and the global sample: 3,168 paths), ranked by coverage, then profiled every field that could carry a signal on the **66,045 non-noise AU records**. Full coverage lists were generated with a one-off script (to be added to `scripts/`).
+
+**Coverage worth knowing:** `http` 57.8% (vs ~27% globally), `ssl` 17.6%, `uptime` 51.5%, `os` 19.7%, `ssh` 9.9%, `vulns` 5.8%. More than 100 protocol-specific modules exist (`ntlm`, `microsoft_exchange`, `isakmp`, `smb`, `rdp_encryption`, `mongodb`, `kubernetes`, `ollama`...), most very rare.
+
+### Strong new signals (named, specific, verifiable)
+| Signal | Field(s) | AU non-noise count | Why it matters |
+|---|---|---|---|
+| **On-prem Microsoft Exchange, with version** | `microsoft_exchange.name` + cert CN | 32 | Versions like Exchange 2013 CU23 / 2016 CU22 are out of support; cert CN names the company (e.g. a motor dealer, a disability charity, a design studio). Exactly a mid-market buyer with a concrete, quotable gap |
+| **NTLM info leak** | `ntlm.dns_domain_name`, `netbios_computer_name`, `os` | 146 (100 distinct names) | Leaks internal Windows domain and host names from RDP/WinRM/SMTP. e.g. `underwoodfamilydoctors.local` on RDP 3389 over Telstra: a medical practice exposing remote desktop, and the leak names it |
+| **IKE aggressive mode on VPNs** | `isakmp.aggressive` | 692 of 1,965 VPN endpoints (35%) | Weak VPN configuration that can expose a crackable pre-shared-key hash |
+| **Exposed edge/admin devices** | titles, products, cert issuer (DrayTek, Fortinet, Dahua...) | ~2,000 | See section 12 |
+| **Legacy TLS** | `ssl.versions` | TLS 1.0: 940, 1.1: 1,043, SSLv3: 61, SSLv2: 8 (of 11,978 with version data) | Fails basic compliance/insurer checks |
+| **Weak certificates** | `ssl.cert.sig_alg`, `pubkey.bits`, `trust.revoked` | SHA-1: 63, MD5: 11, 1024-bit: 90, revoked: 3 | Clear hygiene failures |
+| **Weak SSH crypto** | `ssh.kex.*` | 584 of 5,116 (11%) use group1-sha1 / 3DES / CBC / arcfour | Old, unpatched SSH stacks |
+| **Old Windows** | `os` / `eol-os` tag / `ntlm.os` | Server 2012 R2 ×17+, 2008 R2 ×3, "Windows 7 or 8" fingerprints 646 | Out of support |
+| **EOL PHP** | `x-powered-by`, `Server` headers | 101 of 202 with a version are on PHP 5.x/7.x | Unpatched web stacks; PHP 5.2–5.6 still present |
+| **Open DNS resolvers** | `dns.recursive` | 284 | Abuse/amplification risk, misconfiguration |
+| **Anonymous FTP** | `ftp.anonymous` | 19 | Possible data exposure |
+| **SMBv1** | `smb.smb_version` | 6 | WannaCry-era protocol |
+| **Open directories** | `open_dir`, title "Index of /" | 33–42 | Files listed publicly, sometimes on dev hosts (e.g. `dev2.` hostnames) |
+| **Exposed data/infra services** | `elastic`, `redis`, `influxdb`, `mongodb`, `kubernetes`, `consul`, `vault`, `node_exporter` | ~30 | Direct data or control-plane exposure |
+| **Self-hosted AI tools** | `ollama`, `localai`, `comfyui`, n8n | ollama 5, n8n 286 | New "AI adoption without security" angle; n8n is also tagged end-of-life 108× |
+
+### Maturity signals (lower the score; the company may already have security)
+- WAF present on 18% of web records (Cloudflare 5,819, F5 BIG-IP ~360, Akamai, Zscaler, Citrix, FortiWeb).
+- HSTS on 9%, CSP on 7.7%, `security.txt` on 51 records.
+- `pqc` tag (post-quantum TLS) on 4,077 AU records: modern stack.
+
+### Context signals (industry, size, value at risk)
+- HTML/title keywords on non-noise web records: login 3,072, admin 1,868, clinic/medical/dental/health 130, WordPress 129, legal 75, payment 65, accounting 32, patient 24, client portal 14, real estate 12. **Industry from HTML is possible but sparse**; an LLM classifier on titles + HTML snippets is a sensible narrow use (Step 32).
+- Analytics IDs (`http.identifiers`: GA 110, GTM 70, Meta pixel 19): only one ID shared across two IPs, so **weak for linking IPs to one owner**.
+- `ssl.cert.subject.O/L/ST` gives organisation and city for ~7% of records.
+
+### Things that look like signals but aren't (yet)
+- **"Recently issued certificate" as a change trigger:** 29% of AU certs were issued in the last 30 days, mostly 90-day Let's Encrypt auto-renewals (3,465 certs have ≤90-day lifetimes). Issue date ≠ change. Change needs month-to-month comparison of *what* is exposed.
+- **Uptime:** 60% of records with `uptime` were up < 30 days, 49 more than a year. Too noisy to mean "unpatched" on its own.
+- **Max EPSS / CVE counts:** see section 11.
+
+## 15. Data problems the pipeline must handle
+
+1. **Duplicates:** 25,183 of 92,281 AU records (27%) repeat an IP:port:transport already seen. **Deduplicate before counting anything.** Only 45,914 unique AU IPs.
+2. **IPv6 records:** 4,186 AU records have no `ip_str` (address in `ipv6`). Code that assumes `ip_str` crashes (it did, once).
+3. **Anonymised orgs:** 351 AU records have `org` like "Company 65b37b600Ckqg4YI".
+4. **Geolocation ≠ ownership:** "Australian" records include Indonesian government, Vietnamese, Indian, Pakistani and Romanian orgs (VPS ranges geolocated to AU).
+5. **Invalid Unicode:** 8 AU records break `orjson`; use a tolerant fallback.
+6. **Record size:** AU records average ~16 KB (twice global) because of HTML; keep only needed fields early.
+7. **Default/placeholder values:** cert O "MyCompany", "NA", "none"; NTLM hostnames like `WIN-E48K5VHDTGT` (default Windows names) carry no attribution.
+8. **Hosting-provider names inside "company" fields:** NTLM and cert names such as `VMH18448.hosting24.com.au` or `SAU-...servercontrol` belong to hosts.
