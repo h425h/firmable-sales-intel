@@ -31,6 +31,8 @@ One pass of `zstd -dc | tee awk | tee grep | wc -l` on my MacBook Air took **1 h
 
 **Second benchmark: Python + orjson (single core, sandbox VM):** parsing the 16,771-record sample and extracting core fields ran at **~13,100 records/s (~104 MB/s)**. Full file ≈ 21 min on one core (+ ~2 min decompression CPU); with 4–8 parallel workers across the 65 frames ≈ 5–10 min. ~5× faster than the shell baseline before parallelism.
 
+**Third benchmark: parallel frame reader (`scripts/extract_country.py`, 6 processes, my Mac):** full file in **179 s**: 16,901,680 records (exact match with the `wc -l` count), **~94,000 records/s, ~770 MB/s uncompressed**. **35× faster than the shell baseline.** Indexing the 65 frames took 63 s the first time (cached afterwards). At this speed 1,000 files/month ≈ 50 machine-hours.
+
 ## 2. What one record looks like
 
 | Field | Meaning (my reading) | Coverage (head-20k) |
@@ -157,3 +159,56 @@ Queries: `scripts/load_sample.sql`, then DuckDB on table `s` (16,771 records).
 1. Company attribution, not scoring, is the bottleneck: scoring can only re-rank companies I can name.
 2. Noise filtering needs three layers: tags → host/cloud/ISP domain and ASN lists → empty or default responses.
 3. Australian default view will be thin; the Step 6 fallback (drop industry filter, then widen to ANZ) is likely needed.
+
+## 11. CVE fields (Step 18)
+
+Random sample (16,771) and all Australian records (92,281). Script output in BUILD_LOG.
+
+| | Sample | Australia |
+|---|---|---|
+| Records with CVEs | 456 (2.7%) | 5,311 (5.8%) |
+| ...with any `verified: true` CVE | 3 | 45 |
+| ...that are CDN/cloud/honeypot | 153 (34%) | 2,989 (56%) |
+| CVEs per record: median / p90 / max | 35 / 134 / 508 | 31 / 126 / 628 |
+| Records whose highest-EPSS CVE is ≥ 0.9 | 324 (71%) | 3,267 (62%) |
+| Per-CVE EPSS median / p90 | 0.015 / 0.46 | 0.027 / 0.35 |
+
+**What this tells me**
+- **CVEs are matched from version strings in bulk.** The four most common CVEs (each on 1,399 AU records) are the same OpenSSH set on every OpenSSH banner, including CVE-2008-3844 (2008 RHEL packages) and a DRAM row-hammer CVE. Many are obviously false positives for a given server.
+- **"Highest EPSS" is useless as a signal.** With ~30 CVEs per record, almost every record has at least one with EPSS ≥ 0.9, so the max doesn't separate anything. Most individual CVEs have low EPSS (median ~0.02).
+- **Top software with CVEs:** OpenSSH (7.4, 8.0, 9.9...), nginx 1.18/1.24, Apache httpd 2.4.65; 1,383 AU CVE records have no product name at all.
+- **Many CVE records are noise:** 56% of AU CVE records are CDN, cloud or honeypot.
+- **Implication for scoring:** never count CVEs or take the max EPSS. Use a short list of CVEs that are both high-EPSS *and* specific to the product (e.g. Heartbleed CVE-2014-0160, POODLE CVE-2014-3566, HTTP/2 Rapid Reset CVE-2023-44487 all appear in AU), weight `verified` far above inferred, and treat the rest as "outdated software" rather than "vulnerable".
+
+## 12. Australian records (Step 19)
+
+All 92,281 AU records (`data/sample/au_records.jsonl`, 1.5 GB: AU records average ~16 KB, twice the global average).
+
+**Noise and ownership**
+- **Noise is lower than global:** 26,236 (28.4%) tagged CDN/cloud/honeypot → **66,045 non-noise**.
+- **ISP-owned:** 17,428 of those (26.4%) are on Telstra, TPG, Optus, iiNet, Aussie Broadband, Superloop etc. (home and small-business lines).
+- **Organisations that own their own IP space** show up directly in `org`: Ausgrid (6,513; electricity distributor), NSW Department of Education (2,463), University of Queensland, UWA, AAP (933), plus vendors (ServiceNow, Zscaler, Apple, Meraki) and domain-parking (ParkLogic 4,416).
+- **Location:** NSW 64%, VIC 15%, QLD 10%, WA 4% (Sydney dominates because of data centres).
+- **Empty responses:** 9,484 of the non-ISP, non-noise records.
+
+**Exposure**
+- Risky services with a real response: SNMP 524, FTP 287, SMB 217, MySQL 108, RDP 47, Telnet 14, Postgres 10, Siemens S7 9, Redis 7, BACnet 4, Modbus 3.
+- Tags: `eol-product` 660, `self-signed` 1,404, expired certs 622, `database` 127, `ics` 8. Only **51** records have a `security.txt`.
+- **Edge devices are everywhere: 2,073 exposed firewall/VPN/router login pages** (MikroTik 606, DrayTek 420, FortiGate/Fortinet 410, F5 BIG-IP 239, Citrix 133, generic "VPN Portal" 119, SonicWall 26). Only 32 of them carry CVEs, because these products rarely report versions. **A CVE-based score would miss the most-attacked category of device.**
+- Other notable exposures: 304 WHM and 132 cPanel logins, **286 self-hosted n8n** workflow-automation instances, Dahua DVR/NVR cameras (~375), Synology NAS.
+
+**Attribution: certificates are the best route to a company**
+- `cert_o` names real Australian organisations (Australian Criminal Intelligence Commission, Departments of Health QLD/WA/federal, HealthShare NSW, Department of Justice), but mostly **government**, plus device-default values (DrayTek, Fortinet, "MyCompany" ×52).
+- **Certificate CNs ending in .com.au/.net.au/.org.au: 2,017 non-noise records, 1,345 distinct names.** A mix of hosts (smartservers, servercontrol, vodien) and **real businesses**: citychic.com.au (retail), proserpinemachinery.com.au, towersystems.com.au, vpn.cibis.com.au, patrick.com.au, westernpower.com.au, devserver.medicmall.com.au.
+- **283 edge devices have a real-looking certificate CN**, e.g. `vpn.cibis.com.au`, `*.patrick.com.au`. That links an anonymous ISP IP to the company behind the firewall.
+
+## 13. Surprises and new signal ideas (Step 20)
+
+1. **The most vulnerable-looking records are the least trustworthy.** A honeypot advertising ~30 technologies carries 234 CVEs; CVE lists are bulk-matched (OpenSSH set on every banner).
+2. **Max EPSS doesn't discriminate:** ~62–71% of CVE records have a CVE with EPSS ≥ 0.9.
+3. **Exposed edge devices are a stronger, cleaner signal than CVEs.** 2,073 AU firewall/VPN/router admin pages, nearly all without CVE data. Exposed edge devices are a common initial-access route, and the evidence ("your FortiGate login page is on the internet") is easy for a rep to verify and quote.
+4. **Certificate names unlock attribution:** a .com.au CN on an ISP IP is often the only clue to the company behind it. This is likely the main route from "machine" to "account".
+5. **Non-production systems are exposed:** CNs such as `devserver.`, `uat.`, `development.` point to dev/test environments on the internet, a classic security gap.
+6. **Australia is cleaner but different:** 28% noise (vs 65% globally), but a quarter of the rest is ISP lines, and much of the nameable remainder is government or universities (excluded by the default ICP).
+7. **Data-quality gotcha:** 8 AU records contain invalid Unicode (lone surrogates) that `orjson` rejects; the pipeline must fall back to a tolerant parser instead of crashing.
+8. **Default/placeholder certificates** ("MyCompany", "NA", "none") are themselves a hygiene signal.
