@@ -1,0 +1,23 @@
+# Raw and derived data never goes in git (138 GB raw; contains real companies' exposure data)
+data/raw/*
+data/sample/*
+data/features/*
+!data/**/.gitkeep
+*.zst
+*.jsonl
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
