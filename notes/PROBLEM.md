@@ -81,9 +81,41 @@ Written from my own reasoning, with no research. The ✅ / ⚠️ / ❌ marks ar
 
 ## 5. Revised after exploring the data (Step 21)
 
-| Trigger | Kept / dropped / new | What the data showed (with numbers) |
-|---|---|---|
-| | | |
+Evidence: `DATA_NOTES.md` sections 9–15 (random sample of 16,771 records + all 92,281 Australian records; counts below are AU non-noise unless stated).
 
-What surprised me:
--
+### 5.1 My eight guesses, tested
+
+| # | Trigger | First guess | Verdict | What the data showed |
+|---|---|---|---|---|
+| 1 | Company was breached | ❌ | **Confirmed not visible** | No breach data in a scan. Stays an outside source for evaluation (Step 37) |
+| 2 | Peer in same sector breached | ⚠️ sector proxy | **Weak, deprioritised** | Sector is rarely visible: HTML keywords found clinic/medical 130, legal 75, accounting 32 in ~35k web records. Can only be a small boost where industry is known |
+| 3 | Regulation newly applies | ⚠️ industry proxy | **Kept as context, not a signal** | Same industry problem as #2. Most nameable regulated organisations are government (excluded). Used as a weight when an LLM classifies industry (Step 32) |
+| 4 | Insurer/auditor demands basic security | ⚠️ hygiene gaps | **Upgraded: visible** | Hygiene failures insurers check from outside are in the data: legacy TLS (1.0: 940, 1.1: 1,043, SSLv3/2: 69), expired certs 621, SHA-1/MD5 certs 74, 1024-bit keys 90, exposed RDP 47. **Email protection (SPF/DMARC) is not visible**: no DNS records in the scan |
+| 5 | New infrastructure appeared | ⚠️ cert dates / monthly diff | **Dropped for one file; kept as a design** | 29% of certs were issued in the last 30 days, mostly 90-day auto-renewals, so issue date ≠ change. Real change detection needs comparing monthly files (design only) |
+| 6 | Growth, merger, new IT leader | ❌ | **Confirmed not visible** | Nothing in the scan. Named as an extension (needs another data source) |
+| 7 | Risky service open to the internet | ✅ | **Kept: strongest signal family** | RDP 47, SMB 217, FTP 287 (19 anonymous), MySQL 108, SNMP 524, exposed Elastic/Redis/InfluxDB/MongoDB/Kubernetes ~30, open directories ~40, open DNS resolvers 284, Siemens S7/Modbus/BACnet 16 |
+| 8 | Outdated or high-risk software | ✅ | **Kept, but redefined** | CVEs are bulk-matched from versions (median ~30 per record, almost all unverified), and max EPSS is ≥ 0.9 for 62% of CVE records, so **CVE counts are useless**. Kept as: end-of-life products (Exchange 2013/2016/2019, Windows Server 2008/2012, PHP 5/7, EOL nginx/n8n) + a short curated CVE list |
+
+### 5.2 New triggers I didn't predict
+
+| New trigger | Category | Evidence | Why it's useful to sales |
+|---|---|---|---|
+| **Exposed edge devices** (firewall/VPN/router admin pages) | Evidence | ~2,000 (MikroTik, DrayTek, FortiGate, F5, Citrix, SonicWall); only 32 have CVE data | A favourite attacker entry point; a CVE-based score would miss it |
+| **Weak VPN configuration** (IKE aggressive mode) | Evidence | 692 of 1,965 VPN endpoints (35%) | Specific, technical, easy to verify |
+| **On-prem Exchange out of support** | Evidence | 32, with version and company name in the cert | Names a mid-market company and a concrete gap |
+| **Internal names leaking** (NTLM) | Evidence + attribution | 146 records, 100 distinct names, e.g. a medical practice over RDP | Shows exposure *and* identifies the company |
+| **Exposed test/dev systems** | Evidence | Cert names with dev/uat/staging; open dirs on `dev2.` hosts | Classic forgotten-asset gap |
+| **Self-hosted AI/automation** | Evidence (new angle) | n8n 286 (108 tagged EOL), Ollama 5 | "Adopting AI without security" story |
+| **Security maturity** (negative signal) | Fit | WAF on 18% of web records, HSTS 9%, CSP 7.7%, security.txt 51 | Mature companies are harder sales: lowers priority |
+
+### 5.3 The "evidence × context" hypothesis
+
+- **Partly testable.** Evidence is plentiful; context (industry, size) is thin, because most records can't be named and industry is rarely on the page.
+- **Revised approach:** score **evidence first**, multiply by **value at risk** where visible (login/patient/payment pages, OT devices, Exchange = email), and apply **industry/regulation as a boost** only where an LLM can classify the company with confidence.
+- **Confidence becomes its own dimension:** how sure we are of the owner and of the finding (verified vs inferred) is shown next to the score, not hidden in it.
+
+### What surprised me
+- The best leads came from **rare protocol fields** (Exchange, NTLM, IKE), not the common ones.
+- The most vulnerable-looking records (honeypots, bulk CVE lists) are the **least trustworthy**.
+- Insurer-style hygiene (trigger 4) turned out to be **visible**, which makes it a real "force" signal rather than a guess.
+- Australia is cleaner than the global file (28% noise vs 65%), but **27% of records are duplicates** and a quarter of the rest is ISP lines.
