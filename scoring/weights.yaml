@@ -45,6 +45,8 @@ maturity:                         # M1
   penalty_per_signal: 0.10
   max_penalty: 0.30
   min_share_of_web_services: 0.5  # only penalise when most of the company's web services show it
+  min_web_services: 3             # ...and only for companies with >= 3 web services: "most" means nothing
+                                  # for a one-service company (Webb Legal lost 10% for one HSTS header)
 
 owner_type_rules:                 # owner type comes from Step 24 attribution
-  score_only: [business]          # isp, host, cloud, government, education, enterprise, unknown are tagged, not scored by default
+  score_only: [business]          # isp, host, cloud, government, education, enterprise, foreign, unknown are tagged, not scored by default

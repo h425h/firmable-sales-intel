@@ -13,7 +13,7 @@ For each **company** (owner key, owner type = business by default):
 ```
 exposure   = best service_score + 0.2 × next services' scores (at most 3 more)
 value      = 1.25 if the company has V1 and any of E1/E2/E4/E7, else 1.0
-maturity   = 1 − min(0.30, 0.10 × maturity signals)   only if ≥ 50% of its web services show them
+maturity   = 1 − min(0.30, 0.10 × maturity signals)   only if the company has ≥ 3 web services and ≥ 50% show them
 priority   = exposure × value × maturity
 confidence = high / medium / low from the attribution method (shown separately, not multiplied in)
 reasons    = the top 3 findings by points, each linked to its IP:port evidence

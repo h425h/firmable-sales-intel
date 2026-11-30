@@ -26,13 +26,18 @@ ISP_WORDS = re.compile(r"(telstra|tpg|optus|vocus|aapt|iinet|internode|aussie br
                        r"telcoinabox|5g network operations|uniti|occom|origin broadband|activ8me|harbour isp|"
                        r"frontier|vocus|singtel|kabul|"
                        r"network|networks|netw|communication|telecom|telco|internet|fibre|fiber|wholesale|"
-                       r"broadband|wireless|idc|information cent|anycast|carrier|transit|isp\b|online|gaming)", re.I)
+                       r"broadband|wireless|idc|information cent|anycast|carrier|transit|isp\b|online|gaming|"
+                       r"belong|opticomm|cyber space)", re.I)
 HOST_WORDS = re.compile(r"(host|server|cloud|data ?cent|datacenter|vps|colo|web ?services|hostopia|vodien|"
                         r"dreamscape|digital ?pacific|crucial|mammoth|synergy wholesale|ventraip|iseek|"
                         r"micron21|equinix|ovh|contabo|linode|vultr|digitalocean|hetzner|leaseweb|rackmill|"
                         r"xtom|bunny|netcrafters|squiz|interconnect networks|macquarie technology|nextdc|"
                         r"network dynamics|intervolve|real world technology|fj networking|streamline|ipxo|binary lane|"
-                        r"hostaway|relentless)", re.I)
+                        r"hostaway|relentless|managed|aumanaged|zettagrid|unified layer)", re.I)
+# Org names that are clearly registered outside Australia (India, Indonesia, Romania, Germany...): the
+# IP is geolocated to AU (often VPS ranges) but the organisation is not an Australian prospect.
+FOREIGN_ORG = re.compile(r"(private limite|pvt\.? ltd|technology private|\bs\.?r\.?l\.?\b|\bgmbh\b|sdn\.? bhd|\bltda\b|"
+                         r"\bjsc\b|\booo\b|co\.,? ?ltd\.?$|\bllp\b|pemerintah|badan nasional|vnnic|information center)", re.I)
 HOST_IN_DOMAIN = re.compile(r"(host|server|vps|hosting|cloud|webhost|datacent|colo|bnr\.la|perthweb)", re.I)
 PROVIDER_DOMAINS = re.compile(r"(tpgi|telstra|bigpond|optusnet|iinet|internode|aussiebb|superloop|dodo|exetel|"
                               r"nbn|vocus|aapt|servercontrol|smartservers|vodien|digitalpacific|hosting24|"
@@ -48,7 +53,7 @@ PROVIDER_DOMAINS = re.compile(r"(tpgi|telstra|bigpond|optusnet|iinet|internode|a
                               r"draytek|fortinet|mikrotik|ubnt|ui\.com|sophos|sonicwall|teltonika|"
                               # registrars, IP brokers, ASN-named domains
                               r"netregistry|crazydomains|godaddy|secureserver|ipxo|^as\d+|leaptel|"
-                              r"[a-z]+\.network$)", re.I)
+                              r"[a-z]+\.network$|belong\.com|zettagrid|unifiedlayer|bluehost|hostgator)", re.I)
 ENTERPRISE = re.compile(r"(servicenow|salesforce|apple|google|microsoft|meta platforms|amazon|ibm|oracle|webex|"
                         r"vmware|dell|hewlett|hp inc|lenovo|adobe|atlassian|"
                         r"walmart|optum|unitedhealth|cisco|vmware|huawei|alibaba|tencent|samsung|sony)", re.I)
@@ -97,6 +102,8 @@ class Owner:
 def _owner_type(key: str, org: str) -> str:
     if key in ("unknown", "none", "n/a", ""):
         return "unknown"
+    if FOREIGN_ORG.search(key) or (FOREIGN_ORG.search(org) and _norm_name(org) == key):
+        return "foreign"
     blob = f"{key} {org}"
     if PARKED.search(blob):
         return "parked"
@@ -160,16 +167,22 @@ def attribute(d: dict, provider_orgs: frozenset = frozenset()) -> Owner:
 
 def find_provider_orgs(records, min_distinct_owners: int = 3) -> frozenset:
     """First pass: an org whose IP space carries certificate/hostname names of >= N different
-    registered domains (excluding its own) is a provider for other people."""
+    registered domains (excluding its own) is a provider for other people.
+
+    Not providers: government, education and enterprise orgs (they run many domains of their own,
+    e.g. a department with 6 agency domains), and domains that share a word with the org's name
+    (deloitte.com and deloitte.com.au for "Deloitte Services"). 18 gov/edu orgs and several large
+    companies were wrongly flagged before this rule (Step 24 review)."""
     from collections import defaultdict
     owners = defaultdict(set)
     for d in records:
         org = d.get("org")
-        if not org:
+        if not org or GOV.search(org) or EDU.search(org) or ENTERPRISE.search(org):
             continue
+        tokens = {t for t in re.findall(r"[a-z]{4,}", org.lower()) if t not in ("services", "group", "holdings", "australia", "limited", "technologies", "technology", "solutions")}
         cn = (((d.get("ssl") or {}).get("cert") or {}).get("subject") or {}).get("CN")
         for name in [cn] + list(d.get("hostnames") or []):
             rd = registered_domain(name)
-            if rd and not PROVIDER_DOMAINS.search(rd):
+            if rd and not PROVIDER_DOMAINS.search(rd) and not any(t in rd for t in tokens):
                 owners[org].add(rd)
     return frozenset(o for o, ds in owners.items() if len(ds) >= min_distinct_owners)

@@ -1,7 +1,7 @@
 # Signal catalogue (Step 22)
 
 Code: `pipeline/signals.py` (one detector per signal, per record). Examples and counts: `python scripts/signal_examples.py data/sample/au_records.jsonl`.
-Counts are **unique services** (deduplicated by IP:port:transport) in the 92,281 Australian records (67,098 unique services), noise removed, **before** company matching and ICP filtering.
+Counts below are **unique services** (deduplicated by IP:port:transport) in the 92,281 Australian records (67,098 unique services), **after removing tagged noise only** (CDN, cloud, honeypot tags), before provider-domain/empty filtering, company matching and ICP. So they include, for example, Cloudflare-fronted and ServiceNow services. The recount after the full filter and by owner type is at the end of this file.
 
 Each finding records the exact service it came from (IP:port) and whether it was **observed** directly or **inferred** from a version string, so every reason in the app links back to raw evidence.
 
@@ -86,3 +86,25 @@ Still to check by hand: E1 includes foreign-owned VPS ranges geolocated to AU (h
 1. **Principles:** observed beats inferred; directly attackable beats hygiene; rarer signals discriminate better.
 2. **They are hypotheses, so I test them:** a sensitivity run shifts every weight by ±50% and measures how much the top 50 changes (overlap). A stable top 50 means exact weights matter less.
 3. **Outside evidence:** check against public breach data (Step 37) and the initial-access vectors in ASD's threat reporting (remote access, edge devices, unpatched internet-facing software).
+
+## Recount after the full filter and owner type (Step 24 review)
+
+`python scripts/rank_preview.py data/sample/au_records.jsonl`: full Step 23 filter (tags + provider domains + empty responses), then attribution.
+
+| Signal | After full filter (all owners) | Business-owned only |
+|---|---|---|
+| E1 remote access | 368 | 130 |
+| E2 data exposure | 206 | 58 |
+| E3 edge device | 1,111 | 277 |
+| E4 end-of-life software | 631 | 311 |
+| E5 weak crypto | 2,071 | 689 |
+| E6 cert hygiene | 646 | 383 |
+| E7 curated CVE | 23 | 17 |
+| E8 OT/IoT | 808 | 63 |
+| E9 information leak | 296 | 91 |
+| M1 maturity | 2,203 | 578 |
+| V1 value at risk | 421 | 172 |
+
+The tables earlier in this file overstated what reaches the ranking: e.g. E8 is 808 services but only 63 business-owned (most are home cameras on ISP lines), and M1's 2,203 shrinks to 578.
+
+**E3 narrative, corrected:** the field sweep's "2,073 edge devices" was a loose match before deduplication (it included SNMP). The detector keeps 1,111; the weight is 10 because a login page is public by design. ASD lists edge devices among frequently attacked targets ([ASD Annual Cyber Threat Report 2024–25](https://www.cyber.gov.au/about-us/view-all-content/reports-and-statistics/annual-cyber-threat-report-2024-2025): 120+ incidents, 96% successful) and names valid accounts and external remote services as the top initial-access routes in ransomware incidents, which is why E1 (RDP/SMB 25) outweighs E3.

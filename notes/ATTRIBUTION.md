@@ -118,3 +118,11 @@ Judged from `org`, `cert_cn`, `hostname` and `title` without looking domains up.
 - Rules-based provider detection is whack-a-mole: the long tail of small ISPs and hosts keeps leaking through. In production I'd use a maintained registry (ASN-to-organisation data, PeeringDB, WHOIS) or Firmable's own company database to resolve owners.
 - No cross-key merging: `example.com.au` (from a certificate) and "Example Pty Ltd" (from `org`) count as two companies.
 - Company size is still a proxy (number of attributed services).
+
+## Review fixes (30 Nov evening)
+
+**Provider rule spot-check (all 312 flagged orgs):** 141 were already caught by word lists; **18 were government or education bodies wrongly flagged** (government departments, universities, CSIRO, Defence), plus large companies such as Deloitte. They run many domains of their own (a department with six agency domains), which the "≥ 3 different owners" test mistook for hosting. Fix: government/education/enterprise orgs are exempt, and domains sharing a word with the org's name don't count (deloitte.com for "Deloitte Services").
+
+**Leaks at the top of the ranking:** an ISP (belong.com.au), hosts (Zettagrid, Unified Layer, managed hosts) and foreign organisations geolocated to Australia (Indian "Private Limited" companies, Indonesian/Vietnamese registries). Fix: provider patterns extended and a new owner type, `foreign`, excluded from the default scoring (62 owners).
+
+**Ranking preview after the fixes** (`scripts/rank_preview.py`): 3,762 business owners, 1,146 scored. The top 20 is now mostly real mid-market organisations with a quotable gap, chiefly unsupported on-prem Exchange (Baker Motors, SMR Legal, Disability Trust, Crescent Capital...). **Residual leaks I chose not to patch** (whack-a-mole): `emilcdvvustit.bio` (junk hostname on a host), Formosa Sydney, possibly Nawalogic (IT provider).

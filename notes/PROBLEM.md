@@ -11,7 +11,7 @@ Keep the first version as it is: the changes between versions are part of the st
 
 - **Default market:** Australia (a filter on the default view).
 - **Vendor I'm building for:** one selling external attack surface management or managed security to mid-sized companies.
-- **Ideal customer:** mid-market (roughly 20–1,000 staff) in regulated sectors: healthcare, legal, accounting, real estate, financial services and education.
+- **Ideal customer:** mid-market organisations in regulated sectors: healthcare, legal, accounting, real estate, financial services and education. **Size definition (single, observable):** a proxy, the number of attributed internet-facing services, since neither headcount nor turnover is in the scan. The A$3M ransomware-reporting threshold explains *why* mid-market matters (legal obligations start there); it is not a filter.
 - **Known gap:** the scan doesn't record company size, so I'll estimate it from proxies like how many IPs, domains or services a company has. Industry may also need to be inferred.
 
 **Why each choice**
@@ -100,7 +100,7 @@ Evidence: `DATA_NOTES.md` sections 9–15 (random sample of 16,771 records + all
 
 | New trigger | Category | Evidence | Why it's useful to sales |
 |---|---|---|---|
-| **Exposed edge devices** (firewall/VPN/router admin pages) | Evidence | ~2,000 (MikroTik, DrayTek, FortiGate, F5, Citrix, SonicWall); only 32 have CVE data | A favourite attacker entry point; a CVE-based score would miss it |
+| **Exposed edge devices** (firewall/VPN/router admin pages) | Evidence | 1,111 services after dedup (277 business-owned); only 32 have CVE data | ASD reports 120+ edge-device incidents in 2024–25, 96% successful ([ASD Annual Cyber Threat Report 2024–25](https://www.cyber.gov.au/about-us/view-all-content/reports-and-statistics/annual-cyber-threat-report-2024-2025)); but the page is public by design, so weighted low unless versioned |
 | **Weak VPN configuration** (IKE aggressive mode) | Evidence | 692 of 1,965 VPN endpoints (35%) | Specific, technical, easy to verify |
 | **On-prem Exchange out of support** | Evidence | 32, with version and company name in the cert | Names a mid-market company and a concrete gap |
 | **Internal names leaking** (NTLM) | Evidence + attribution | 146 records, 100 distinct names, e.g. a medical practice over RDP | Shows exposure *and* identifies the company |

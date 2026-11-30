@@ -36,7 +36,7 @@ Record: `./scripts/peek.sh web 1`
 
 ## Patterns I noticed
 
-1. **Every record I read is owned by infrastructure**: hosts, CDNs, cloud and ISPs, including every Australian one. None clearly names an Australian mid-market business. Strong evidence for the Step 6 exclusions. *(Only 11 records from the start of the file; re-test on random web records.)*
+1. **Every record I read is owned by infrastructure**: hosts, CDNs, cloud and ISPs, including every Australian one. None clearly names an Australian mid-market business. Strong evidence for the Step 6 exclusions. *(Only 11 records from the start of the file, below the 20–30 planned. **At scale this pattern only partly held:** most records are infrastructure, but 3,762 business owners exist in the AU extract; see `ATTRIBUTION.md`.)*
 2. **Tags are a free first filter.** `cdn`, `cloud`, `honeypot`, `eol-product` already classify records. Use them before writing custom rules.
 3. **Location is where the machine sits, not where the customer is.** Akamai and CloudFront edges show Australian cities for foreign customers. Don't use `country_code` alone to mean "Australian company".
 4. **The best customer clues are the certificate subject, hostnames and page title**, and they're often missing or misleading (#2 sslip.io, #7 the host's own name). Build owner resolution around them and measure how often it fails.

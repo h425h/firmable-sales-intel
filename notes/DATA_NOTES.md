@@ -27,11 +27,13 @@ One pass of `zstd -dc | tee awk | tee grep | wc -l` on my MacBook Air took **1 h
 - **~22 MB/s, ~2,700 records/s.**
 - zstd itself used only **~100 s of CPU** for the whole 138 GB (~1.4 GB/s): decompression is not the bottleneck.
 - The slow parts were the single-threaded text tools (BSD `awk`/`grep`) behind `tee`, which makes every stage wait for the slowest.
-- At this speed one file = ~1.7 h, so 1,000 files/month = ~1,700 h. **A naive pipeline cannot keep up**, which motivates parallel-by-frame processing, fast JSON parsing (orjson) and extracting only needed fields.
+- At this speed: 6,242 s × 1,000 files = 6,242,000 s ≈ **1,734 machine-hours per 1,000 files**. **A naive pipeline cannot keep up**, which motivates parallel-by-frame processing, fast JSON parsing (orjson) and extracting only needed fields.
 
-**Second benchmark: Python + orjson (single core, sandbox VM):** parsing the 16,771-record sample and extracting core fields ran at **~13,100 records/s (~104 MB/s)**. Full file ≈ 21 min on one core (+ ~2 min decompression CPU); with 4–8 parallel workers across the 65 frames ≈ 5–10 min. ~5× faster than the shell baseline before parallelism.
+**Second benchmark: Python + orjson (single core, sandbox VM):** parsing the 16,771-record sample and extracting core fields ran at **~13,100 records/s (~104 MB/s)**. Full file ≈ 21 min on one core (+ ~2 min decompression CPU); with 4–8 parallel workers across the 65 frames ≈ 5–10 min. ~5× faster than the shell baseline before parallelism. Per 1,000 files: 21.5 min × 1,000 ≈ **358 single-core hours**.
 
-**Third benchmark: parallel frame reader (`scripts/extract_country.py`, 6 processes, my Mac):** full file in **179 s**: 16,901,680 records (exact match with the `wc -l` count), **~94,000 records/s, ~770 MB/s uncompressed**. **35× faster than the shell baseline.** Indexing the 65 frames took 63 s the first time (cached afterwards). At this speed 1,000 files/month ≈ 50 machine-hours.
+**Third benchmark: parallel frame reader (`scripts/extract_country.py`, 6 processes, my Mac):** full file in **179 s**: 16,901,680 records (exact match with the `wc -l` count), **~94,000 records/s, ~770 MB/s uncompressed**. **35× faster than the shell baseline** (6,242 s ÷ 179 s). Indexing the 65 frames took 63 s the first time (cached afterwards). At this speed: 179 s × 1,000 ≈ **50 machine-hours per 1,000 files**.
+
+**Like-for-like caveat:** both runs decompressed every line and applied a text test to it, but the work differed: the baseline also drew a random sample through single-threaded `awk` and counted with `grep`, while the extractor ran a byte search and wrote matches. So 35× compares *the naive tooling* with *the parallel reader* on the same full pass, not identical code. The fairer single-core comparison is 22 MB/s (shell) vs 104 MB/s (Python + orjson).
 
 ## 2. What one record looks like
 
@@ -153,7 +155,7 @@ Queries: `scripts/load_sample.sql`, then DuckDB on table `s` (16,771 records).
 - In the top-40 domains only Walmart, Salesforce, ServiceNow and Optum are businesses: all large enterprises (excluded by Step 6).
 - **First attempt at a "maybe business" rule** (domain not in the top-50 list and not matching host/ISP keywords): 1,381 of 5,840 (23.6%). This is an **upper bound**: of 10 random hits only ~3 were real businesses (e.g. a German cleaning company, a US records site), others were ISPs, government, cloud.
 - **Australia:** 30 of 67 non-noise records pass that rule, but most are ISPs the keyword list missed (tpgi.com.au, telstra.net, dodo.net.au, superloop.au). Only ~1–2 look like a real business (e.g. anytimeinterview.com.au) plus government (nt.gov.au).
-- **Working estimate:** ~5–8% of non-noise records point to a nameable business, mostly large enterprises. Scaled ×1000, Australia might yield on the order of 1,000–2,000 nameable organisations. To be measured properly in Step 24 (hand-check 50–100 matches).
+- ~~Working estimate: ~5–8% of non-noise records point to a nameable business~~ (from only 10 random matches; superseded). **Measured in Steps 23–24 on all AU records:** 36,374 services kept after filtering → 3,762 business owners → **1,146 businesses scored** (≈ 3% of kept services). Attribution precision from hand-checks: 79% (v1, my labels, 46 rows), 88% (v2, fresh 30 rows, Claude-labelled). See `ATTRIBUTION.md`.
 
 ### Implications
 1. Company attribution, not scoring, is the bottleneck: scoring can only re-rank companies I can name.
@@ -194,7 +196,7 @@ All 92,281 AU records (`data/sample/au_records.jsonl`, 1.5 GB: AU records averag
 **Exposure**
 - Risky services with a real response: SNMP 524, FTP 287, SMB 217, MySQL 108, RDP 47, Telnet 14, Postgres 10, Siemens S7 9, Redis 7, BACnet 4, Modbus 3.
 - Tags: `eol-product` 660, `self-signed` 1,404, expired certs 622, `database` 127, `ics` 8. Only **51** records have a `security.txt`.
-- **Edge devices are everywhere: 2,073 exposed firewall/VPN/router login pages** (MikroTik 606, DrayTek 420, FortiGate/Fortinet 410, F5 BIG-IP 239, Citrix 133, generic "VPN Portal" 119, SonicWall 26). Only 32 of them carry CVEs, because these products rarely report versions. **A CVE-based score would miss the most-attacked category of device.**
+- **Edge devices are the most common exposed admin surface:** a loose first match found 2,073 firewall/VPN/router records (MikroTik, DrayTek, FortiGate, F5, Citrix, SonicWall); after deduplication and removing SNMP/NTP matches, the E3 detector keeps **1,111 services** (277 business-owned). Only 32 carry CVEs, because these products rarely report versions. ASD counts edge devices among frequently attacked targets (more than 120 incidents on edge devices in 2024–25, 96% successful; [ASD Annual Cyber Threat Report 2024–25](https://www.cyber.gov.au/about-us/view-all-content/reports-and-statistics/annual-cyber-threat-report-2024-2025)), but a login page alone is not a vulnerability, so E3 is weighted low (10) unless a version or CVE matches.
 - Other notable exposures: 304 WHM and 132 cPanel logins, **286 self-hosted n8n** workflow-automation instances, Dahua DVR/NVR cameras (~375), Synology NAS.
 
 **Attribution: certificates are the best route to a company**
@@ -206,7 +208,7 @@ All 92,281 AU records (`data/sample/au_records.jsonl`, 1.5 GB: AU records averag
 
 1. **The most vulnerable-looking records are the least trustworthy.** A honeypot advertising ~30 technologies carries 234 CVEs; CVE lists are bulk-matched (OpenSSH set on every banner).
 2. **Max EPSS doesn't discriminate:** ~62–71% of CVE records have a CVE with EPSS ≥ 0.9.
-3. **Exposed edge devices are a stronger, cleaner signal than CVEs.** 2,073 AU firewall/VPN/router admin pages, nearly all without CVE data. Exposed edge devices are a common initial-access route, and the evidence ("your FortiGate login page is on the internet") is easy for a rep to verify and quote.
+3. **Exposed edge devices are a cleaner signal than bulk CVEs, but weaker than first thought.** 1,111 AU services after deduplication, nearly all without CVE data. ASD reports edge devices as a frequent target ([ASD Annual Cyber Threat Report 2024–25](https://www.cyber.gov.au/about-us/view-all-content/reports-and-statistics/annual-cyber-threat-report-2024-2025)), but phishing and stolen credentials are more common entry routes, and a public login page is designed to be reachable. Hence weight 10, raised only with a version/CVE match.
 4. **Certificate names unlock attribution:** a .com.au CN on an ISP IP is often the only clue to the company behind it. This is likely the main route from "machine" to "account".
 5. **Non-production systems are exposed:** CNs such as `devserver.`, `uat.`, `development.` point to dev/test environments on the internet, a classic security gap.
 6. **Australia is cleaner but different:** 28% noise (vs 65% globally), but a quarter of the rest is ISP lines, and much of the nameable remainder is government or universities (excluded by the default ICP).
@@ -246,7 +248,7 @@ Method: walked every nested field (to depth 3) in all 92,281 AU records (and the
 ### Maturity signals (lower the score; the company may already have security)
 - WAF present on 18% of web records (Cloudflare 5,819, F5 BIG-IP ~360, Akamai, Zscaler, Citrix, FortiWeb).
 - HSTS on 9%, CSP on 7.7%, `security.txt` on 51 records.
-- `pqc` tag (post-quantum TLS) on 4,077 AU records: modern stack.
+- `pqc` tag (post-quantum TLS) on 4,077 AU records. **Not a maturity signal:** it mostly comes from CDN/TLS defaults (Cloudflare, Akamai, modern OpenSSL), not a company's own choice. Not used in scoring.
 
 ### Context signals (industry, size, value at risk)
 - HTML/title keywords on non-noise web records: login 3,072, admin 1,868, clinic/medical/dental/health 130, WordPress 129, legal 75, payment 65, accounting 32, patient 24, client portal 14, real estate 12. **Industry from HTML is possible but sparse**; an LLM classifier on titles + HTML snippets is a sensible narrow use (Step 32).
