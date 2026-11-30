@@ -4,3 +4,4 @@ orjson>=3.10
 pyarrow>=17
 polars>=1.9
 pytest>=8
+pyyaml>=6

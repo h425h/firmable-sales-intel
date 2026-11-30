@@ -1,0 +1,50 @@
+# Signal weights and scoring rules (v2, after Step 22 review).
+# Principles: observed beats inferred; directly attackable beats hygiene; rarer signals discriminate
+# better than common ones. All weights are hypotheses, tested by the ±50% sensitivity run (Step 35).
+version: 2
+
+inferred_multiplier: 0.5          # any finding inferred from a version string counts half
+
+signals:
+  E1_remote_access:               # by service kind
+    RDP: 25
+    SMB: 25
+    VNC: 20
+    Telnet: 15
+    WinRM: 10
+  E2_data_exposure: 25            # zeroed when the owner is a hosting provider (shared hosts expose DBs by design)
+  E3_edge_device: 10              # login page is public by design; +10 when the same service also has E4/E7
+  E3_edge_with_version_bonus: 10
+  E4_eol_software:
+    exchange: 30
+    windows: 20
+    php: 15
+    generic: 10
+  E5_weak_crypto: 10              # most common signal (2,149): kept low so it can't swamp rankings
+  E6_cert_hygiene: 5
+  E7_known_cve: 30                # ×0.5 when inferred (most are)
+  E8_ot_iot: 15                   # only counts when the owner type is a business
+  E9_info_leak: 10
+
+per_service:
+  # One service, one headline: a service's score is its strongest finding plus 25% of the rest,
+  # so on-prem Exchange can't score three times (E4 + E7 + V1) for one box.
+  rule: max_plus_fraction
+  fraction_of_others: 0.25
+
+per_company:
+  extra_service_bonus: 0.2        # each additional affected service adds 20% of its score...
+  extra_service_cap: 3            # ...for at most 3 extra services
+
+value_at_risk:                    # V1
+  multiplier: 1.25                # lowered from 1.5
+  requires_any_of: [E1_remote_access, E2_data_exposure, E4_eol_software, E7_known_cve]
+  # V1 never applies on the strength of an E3 login page alone (public by design)
+
+maturity:                         # M1
+  penalty_per_signal: 0.10
+  max_penalty: 0.30
+  min_share_of_web_services: 0.5  # only penalise when most of the company's web services show it
+
+owner_type_rules:                 # owner type comes from Step 24 attribution
+  score_only: [business]          # isp, host, cloud, government, education, enterprise, unknown are tagged, not scored by default
