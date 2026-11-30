@@ -8,7 +8,7 @@ Find, rank and target the businesses most likely to buy cybersecurity software, 
 
 | Folder | What lives there |
 |---|---|
-| `notes/` | `DATA_NOTES.md` (my understanding of the data), `BUILD_LOG.md` (how I built it, prompts, AI mistakes caught) |
+| `notes/` | `DATA_NOTES.md` (my understanding of the data), plus problem framing, signals, attribution and scoring notes |
 | `pipeline/` | Streaming ingestion: raw `.jsonl.zst` files to per-company features (Parquet) |
 | `scoring/` | Signal definitions and the scoring model (DuckDB SQL) |
 | `eval/` | Hand labels and evaluation (precision@k, ablations, LLM accuracy and cost) |

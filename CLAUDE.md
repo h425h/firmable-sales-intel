@@ -33,7 +33,6 @@ Read `notes/DATA_NOTES.md` before writing any code that touches the data.
 
 ## Workflow
 - After any scoring change: run the evaluation (`eval/`) and record the result.
-- Append notable decisions, agent mistakes and fixes to `notes/BUILD_LOG.md` using its template.
 
 ## Commands
 ```bash

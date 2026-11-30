@@ -8,7 +8,7 @@ import argparse, collections, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import orjson, yaml  # noqa: E402
 from pipeline.filters import noise_reason  # noqa: E402
-from pipeline.attribution import attribute, find_provider_orgs  # noqa: E402
+from pipeline.attribution import attribute, find_provider_orgs, is_foreign_org  # noqa: E402
 from pipeline.signals import detect  # noqa: E402
 
 ap = argparse.ArgumentParser(); ap.add_argument("path"); ap.add_argument("--top", type=int, default=25); a = ap.parse_args()
@@ -36,6 +36,8 @@ for d in recs():
     seen.add(k)
     if noise_reason(d): continue
     o = attribute(d, prov); fs = detect(d)
+    if o.owner_type == "business" and is_foreign_org(d.get("org")):   # AU view: foreign-registered orgs out
+        o = o.__class__(o.key, o.method, "foreign", o.confidence)
     for s in {f.signal for f in fs}:
         sig_all[s] += 1
         if o.owner_type == "business": sig_biz[s] += 1

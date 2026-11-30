@@ -102,8 +102,6 @@ class Owner:
 def _owner_type(key: str, org: str) -> str:
     if key in ("unknown", "none", "n/a", ""):
         return "unknown"
-    if FOREIGN_ORG.search(key) or (FOREIGN_ORG.search(org) and _norm_name(org) == key):
-        return "foreign"
     blob = f"{key} {org}"
     if PARKED.search(blob):
         return "parked"
@@ -186,3 +184,9 @@ def find_provider_orgs(records, min_distinct_owners: int = 3) -> frozenset:
             if rd and not PROVIDER_DOMAINS.search(rd) and not any(t in rd for t in tokens):
                 owners[org].add(rd)
     return frozenset(o for o, ds in owners.items() if len(ds) >= min_distinct_owners)
+
+
+def is_foreign_org(org: str | None) -> bool:
+    """Org name registered outside Australia (India, Indonesia, Romania...). Market-relative, so it is a
+    flag the Australian view filters on, not an owner type: an Indian company in India is a business."""
+    return bool(org and FOREIGN_ORG.search(org))

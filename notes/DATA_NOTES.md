@@ -35,6 +35,8 @@ One pass of `zstd -dc | tee awk | tee grep | wc -l` on my MacBook Air took **1 h
 
 **Like-for-like caveat:** both runs decompressed every line and applied a text test to it, but the work differed: the baseline also drew a random sample through single-threaded `awk` and counted with `grep`, while the extractor ran a byte search and wrote matches. So 35× compares *the naive tooling* with *the parallel reader* on the same full pass, not identical code. The fairer single-core comparison is 22 MB/s (shell) vs 104 MB/s (Python + orjson).
 
+**Fourth benchmark: the full pipeline (`python -m pipeline.run`, 6 processes, MacBook Air):** pass A (provider orgs) **348 s** (395 s on a second run), pass B (filter, attribution, signals, Parquet) **719 s**. One file end to end ≈ **1,067 s (~18 min)**: 16,901,680 records (exact) → 880,991 findings, ~15,800 records/s, ~130 MB/s uncompressed. Output: ~600 MB of Parquet. It is only ~6× faster than the naive baseline because it does far more work per record (attribution and 11 detectors instead of one text test). See `SCALING.md`.
+
 ## 2. What one record looks like
 
 | Field | Meaning (my reading) | Coverage (head-20k) |
@@ -164,7 +166,7 @@ Queries: `scripts/load_sample.sql`, then DuckDB on table `s` (16,771 records).
 
 ## 11. CVE fields (Step 18)
 
-Random sample (16,771) and all Australian records (92,281). Script output in BUILD_LOG.
+Random sample (16,771) and all Australian records (92,281).
 
 | | Sample | Australia |
 |---|---|---|
