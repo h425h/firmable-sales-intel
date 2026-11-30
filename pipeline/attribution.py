@@ -53,7 +53,8 @@ PROVIDER_DOMAINS = re.compile(r"(tpgi|telstra|bigpond|optusnet|iinet|internode|a
                               r"draytek|fortinet|mikrotik|ubnt|ui\.com|sophos|sonicwall|teltonika|"
                               # registrars, IP brokers, ASN-named domains
                               r"netregistry|crazydomains|godaddy|secureserver|ipxo|^as\d+|leaptel|"
-                              r"[a-z]+\.network$|belong\.com|zettagrid|unifiedlayer|bluehost|hostgator)", re.I)
+                              r"[a-z]+\.network$|belong\.com|zettagrid|unifiedlayer|bluehost|hostgator|"
+                              r"sbcglobal|att\.net|comcast|verizon|rr\.com|charter|cox\.net|shawcable|rogers)", re.I)
 ENTERPRISE = re.compile(r"(servicenow|salesforce|apple|google|microsoft|meta platforms|amazon|ibm|oracle|webex|"
                         r"vmware|dell|hewlett|hp inc|lenovo|adobe|atlassian|"
                         r"walmart|optum|unitedhealth|cisco|vmware|huawei|alibaba|tencent|samsung|sony)", re.I)
@@ -86,7 +87,10 @@ def registered_domain(name: str | None) -> str | None:
     if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", n) or DEFAULT_CN.search(n):
         return None
     parts = n.split(".")
-    if len(parts) >= 3 and ".".join(parts[-2:]) in AU_SLD:
+    # second-level public suffixes: listed ones (com.au, my.id...) plus the generic pattern used by many
+    # countries (com.pg, net.br, org.za, gov.xx...): a full Public Suffix List is the production answer
+    generic_sld = parts[-2] in ("com", "net", "org", "gov", "edu", "co", "ac", "or", "go", "ne", "mil") and len(parts[-1]) == 2
+    if len(parts) >= 3 and (".".join(parts[-2:]) in AU_SLD or generic_sld):
         return ".".join(parts[-3:])
     return ".".join(parts[-2:])
 
