@@ -1,0 +1,47 @@
+ip_port,owner_key,method,owner_type,confidence,org,cert_cn,cert_o,ntlm_domain,hostname,title,signals,correct
+163.8.39.36:18245,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y
+163.8.39.118:16831,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y
+163.8.39.252:18098,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y
+163.8.39.21:18245,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y
+165.225.232.46:12487,"zscaler,",own_ip_block,security_vendor,medium,"ZSCALER, INC.",,,,,,,y
+163.8.39.168:16084,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y
+163.8.59.22:9090,ipxo-2,own_ip_block,host,medium,IPXO-2,,,,,,,n
+101.2.225.195:12393,zscaler sydney,own_ip_block,security_vendor,medium,Zscaler Sydney,,,,,,,y
+165.101.18.140:995,dis,cert_org,business,medium,Indonesia Network Information Center,www.example.com,Dis,,vps005.sultanhosting.my.id,,,n
+149.96.95.223:443,"servicenow,",cert_org,enterprise,medium,"SERVICENOW, INC.",*.service-now.com,"ServiceNow, Inc.",,service-now.com,301 Moved Permanently,,y
+149.96.91.95:443,"servicenow,",cert_org,enterprise,medium,"SERVICENOW, INC.",*.service-now.com,"ServiceNow, Inc.",,vip-149-96-91-95.cust.service-now.com,301 Moved Permanently,,y
+149.96.92.40:443,"servicenow,",cert_org,enterprise,medium,"SERVICENOW, INC.",*.service-now.com,"ServiceNow, Inc.",,service-now.com,301 Moved Permanently,,y
+149.96.93.232:443,"servicenow,",cert_org,enterprise,medium,"SERVICENOW, INC.",*.service-now.com,"ServiceNow, Inc.",,service-now.com,301 Moved Permanently,,y
+27.50.95.26:902,"vmware,",cert_org,enterprise,medium,Servers Australia Pty Ltd,localhost.localdomain,"VMware, Inc",,27-50-95-26.as45671.net,,,n
+203.31.57.82:443,city of albany,cert_org,business,medium,Cynergic Pty Ltd,172.16.0.254,City of Albany,,,,,y
+27.32.28.42:4431,tpg telecom,cert_org,business,medium,TPG Internet Pty Ltd,*.it.aapt.com.au,TPG Telecom Limited,,relay.mail-cro-ironport-03.external.tpgtelecom.com.au,404 Not Found,,y
+103.102.178.77:443,edv-au.cloud,cert_name,business,high,Essential Technology Services Pty Ltd,*.edv-au.cloud,,,edv-au.cloud,Redirecting...,E5_weak_crypto,y
+103.224.88.175:443,waterbom-bali.com,cert_name,business,high,Nexcess.net LLC,uat-k7m4.waterbom-bali.com,,,waterbom2.kemanastaging.com,Waterbom Bali,,?
+103.64.148.241:2087,relentlesshosting.com.au,cert_name,business,high,Relentless Hosting Pty Ltd,diamond.relentlesshosting.com.au,,,profpete.com.au,"One moment, please...",,y
+220.253.253.199:443,berrynet.xyz,cert_name,business,high,iiNet Limited,berrynet.xyz,,,berrynet.xyz,,,y
+170.72.53.173:443,webex.com,cert_name,business,high,Cisco Webex LLC,*.webex.com,Cisco Systems Inc.,,webex.com,,,y
+158.40.8.88:443,pmc.gov.au,cert_name,government,high,THE DEPARTMENT OF THE PRIME MINISTER AND CABINET,connect.pmc.gov.au,Department of the Prime Minister and Cabinet,,connect-travel.pmc.gov.au,Citrix Gateway,E3_edge_device;M1_maturity;V1_value_at_risk,y
+114.111.141.121:443,watchandglassesrepair.com.au,cert_name,business,high,Intervolve Pty Ltd,*.watchandglassesrepair.com.au,,,watchandglassesrepair.com.au,"Watch and Glasses Repairs - Melbourne, Sydney, Brisbane &amp",E4_eol_software;E6_cert_hygiene,y
+153.107.135.146:443,nsw.edu.au,cert_name,government,high,NSW Department of Education,web2.artarmon-p.schools.nsw.edu.au,NSW Department of Education and Communities,,web2.artarmon-p.schools.nsw.edu.au,403 Forbidden,E5_weak_crypto;E6_cert_hygiene;M1_maturity,y
+202.164.22.45:80,perthweb.com.au,hostname,business,low,HostAway Pty Ltd,,,,reserved.perthweb.com.au,Parallels H-Sphere,E4_eol_software;E7_known_cve,?
+203.34.25.148:110,gardenproducts.com.au,hostname,business,low,CLARENSTON PTY LTD,,,,gardenproducts.com.au,,,y
+115.178.104.157:80,legalservicespanel.gov.au,hostname,government,low,Attorney General's Department,,,,legalservicespanel.gov.au,,E3_edge_device,y
+119.47.118.137:22,webhost.co.nz,hostname,business,low,Dreamscape Networks PTY LTD,,,,ip-119-47-118-137.webhost.co.nz,,,n
+103.230.159.176:22,bnr.la,hostname,business,low,BINARY LANE PTY LTD,,,,tennis-slow.bnr.la,,,n
+27.100.36.18:11434,emilcdvvustit.bio,hostname,unknown,low,HostUS,,,,emilcdvvustit.bio,,,?
+103.100.38.148:22,tnagdigital.com,hostname,business,low,Mammoth Media Pty Ltd,,,,vps3.tnagdigital.com,,,y
+27.100.36.18:3689,emilcdvvustit.bio,hostname,unknown,low,HostUS,,,,emilcdvvustit.bio,Login,,?
+123.103.219.73:5985,rbfe,ntlm_internal_name,business,low,VOCUS PTY LTD,,,rbfe.local,123-103-219-73.sta.ip.vocus.au,Not Found,E1_remote_access;E9_info_leak,?
+121.200.217.21:1433,mylab,ntlm_internal_name,business,low,Vietnam Internet Network Information Center (VNNIC),,,mylab.internal,,,E9_info_leak,n
+123.103.219.109:5985,rbfe,ntlm_internal_name,business,low,VOCUS PTY LTD,,,rbfe.local,123-103-219-109.sta.ip.vocus.au,Not Found,E1_remote_access;E9_info_leak,?
+123.103.219.90:5985,rbfe,ntlm_internal_name,business,low,VOCUS PTY LTD,,,rbfe.local,123-103-219-90.sta.ip.vocus.au,Not Found,E1_remote_access;E9_info_leak,?
+123.103.219.113:5985,rbfe,ntlm_internal_name,business,low,VOCUS PTY LTD,,,rbfe.local,123-103-219-113.sta.ip.vocus.au,Not Found,E1_remote_access;E9_info_leak,?
+220.245.99.182:5985,sec,ntlm_internal_name,business,low,AAPT Limited,,,SEC.local,220-245-99-182.tpgi.com.au,Not Found,E1_remote_access;E9_info_leak,n
+103.115.211.152:5985,queenadelaideclub.com,ntlm_domain,unknown,high,Westvic Broadband Pty Ltd,,,QACNS01.queenadelaideclub.com,northstar.queenadelaideclub.com,Not Found,E1_remote_access;E9_info_leak,y
+203.12.63.140:587,vic.gov.au,ntlm_domain,government,high,Department of Education and Training,,,education.vic.gov.au,mx1.edumail.vic.gov.au,,E9_info_leak,y
+149.171.103.121:5985,unsw.edu.au,ntlm_domain,education,high,University of New South Wales,,,ad.life.unsw.edu.au,,Not Found,E1_remote_access;E9_info_leak,y
+149.171.103.118:5985,unsw.edu.au,ntlm_domain,education,high,University of New South Wales,,,ad.life.unsw.edu.au,,Not Found,E1_remote_access;E9_info_leak,y
+223.27.31.230:5985,24livehost.com,ntlm_domain,business,high,Hostopia Australia Web Pty Ltd,,,frenchexperience.24livehost.com,vmh18535.hosting24.com.au,Not Found,E1_remote_access;E4_eol_software;E9_info_leak,n
+149.171.103.111:5985,unsw.edu.au,ntlm_domain,education,high,University of New South Wales,,,ad.life.unsw.edu.au,,Not Found,E1_remote_access;E9_info_leak,y
+123.209.115.23:5985,nsw.gov.au,ntlm_domain,government,high,Telstra Limited,,,bizlink.nsw.gov.au,,Not Found,E1_remote_access;E9_info_leak,y
+149.171.103.108:5985,unsw.edu.au,ntlm_domain,education,high,University of New South Wales,,,ad.life.unsw.edu.au,,Not Found,E1_remote_access;E9_info_leak,y

@@ -119,3 +119,9 @@ Evidence: `DATA_NOTES.md` sections 9–15 (random sample of 16,771 records + all
 - The most vulnerable-looking records (honeypots, bulk CVE lists) are the **least trustworthy**.
 - Insurer-style hygiene (trigger 4) turned out to be **visible**, which makes it a real "force" signal rather than a guess.
 - Australia is cleaner than the global file (28% noise vs 65%), but **27% of records are duplicates** and a quarter of the rest is ISP lines.
+
+### 5.4 Decisions (Step 21, final)
+
+1. **Change detection (trigger 5): out of the score for now, supported by design.** Every row carries `scan_date`; the README shows the month-over-month diff query. I won't fake a "previous scan" by splitting this file's frames: they are the same day, so a diff would show sampling, not change.
+2. **Security maturity: shown as a label *and* a small visible penalty.** Reps see why an account ranks lower ("behind Cloudflare WAF, −15%"). The ablation (Step 35) tests whether the penalty improves precision; if not, it stays a label only.
+3. **Confidence: its own column (high / medium / low), never multiplied into the score.** Based on how the owner was identified and whether findings are verified or inferred. The app can filter out low-confidence accounts.

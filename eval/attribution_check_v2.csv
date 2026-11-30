@@ -1,0 +1,31 @@
+ip_port,owner_key,method,owner_type,confidence,org,cert_cn,cert_o,ntlm_domain,hostname,title,signals,correct,note,labelled_by
+163.8.39.178:12487,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y,type debatable: Ausgrid is large critical infrastructure,claude
+163.8.39.106:12508,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y,,claude
+163.8.39.158:12304,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y,,claude
+163.8.39.45:10380,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y,,claude
+163.8.39.99:10380,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y,,claude
+163.8.39.150:12156,ausgrid,own_ip_block,business,medium,Ausgrid,,,,,,,y,,claude
+149.96.91.59:443,servicenow,cert_org,enterprise,medium,"SERVICENOW, INC.",*.service-now.com,"ServiceNow, Inc.",,vip-149-96-91-59.cust.service-now.com,301 Moved Permanently,,y,,claude
+60.231.161.102:4443,webb legal,cert_org,business,medium,Telstra Limited,SophosApplianceCertificate_C1A101D7DP7FD45,Webb Legal,,web4429563.lnk.telstra.net,VPN Portal,E3_edge_device;M1_maturity;V1_value_at_risk,y,,claude
+27.32.28.58:4431,tpg telecom,cert_org,business,medium,TPG Internet Pty Ltd,*.it.aapt.com.au,TPG Telecom Limited,,relay.mail-glb-ironport-03.external.tpgtelecom.com.au,404 Not Found,,y,type wrong: should be isp,claude
+101.191.76.205:8443,snybervale_wifi,cert_org,business,medium,Telstra Limited,Snybervale_WiFi Server Certificate,Snybervale_WiFi,,cpe-101-191-76-205.vb16.vic.asp.telstra.net,,,n,"cert O is a WiFi network name, not an organisation",claude
+45.113.8.78:443,sitehost,cert_org,host,medium,SITEHOST AU,default.45.113.8.78.sth.nz,SiteHost,,rdns.45.113.8.78.sth.nz,Website Not Found &ndash; SiteHost,E5_weak_crypto,y,,claude
+149.96.88.135:443,servicenow,cert_org,enterprise,medium,"SERVICENOW, INC.",*.service-now.com,"ServiceNow, Inc.",,acceptbhp.service-now.com,Accept BHP ServiceNow,M1_maturity,y,,claude
+45.117.100.110:4434,nigirocloud.com,cert_name,host,high,Passion Only Pty Ltd,s.8eff6b.nigirocloud.com,,,45.117.100.110.static.xtom.com,HexGL by BKcore,,?,unclear if nigirocloud is a host or the operator,claude
+203.32.66.237:443,allcomwa.com.au,cert_name,business,high,ALLCOM (WA) pty ltd,allcomwa.com.au,,,meta.secure.com.au,Allcom Communications,,y,,claude
+27.50.71.27:143,hosting-australia.com,cert_name,host,high,Servers Australia Pty Ltd,autoconfig.bravo.hosting-australia.com,,,sau-5b156-or.customer.servercontrol.com.au,,,y,,claude
+113.52.145.14:443,psychsolutions.com.au,cert_name,business,high,Fluccs Australia,abilities.psychsolutions.com.au,,,abilities.psychsolutions.com.au,,E4_eol_software;E6_cert_hygiene,y,,claude
+115.146.64.166:9443,metrosolutions.com.au,cert_name,business,high,FireNet Pty Ltd,remote.metrosolutions.com.au,,,tsr1-bne-dc3-3g.firenet.net.au,,,y,,claude
+60.231.12.98:443,nurturehealthcentre.com,cert_name,business,high,Telstra Limited,secure.nurturehealthcentre.com,,,secure.nurturehealthcentre.com,VPN Portal,E3_edge_device;E6_cert_hygiene;M1_maturity;V1_value_at_risk,y,,claude
+139.99.131.181:22,rfc1337.net,hostname,business,low,OVH Australia PTY LTD,,,,vega.rfc1337.net,,,?,likely an individual's domain,claude
+2404:8280:a222:bbbb:bba1:74:ffff:ffff:80,capitalsolution.com.au,hostname,business,low,"Asia Pacific Network Information Center, Pty. Ltd.",,,,server-4v4we9lusfdvu95zrpb.ipv6.per01.ds.network,503 Service Unavailable,,?,key came from a second hostname; not verifiable,claude
+103.233.210.102:80,iig.com.au,hostname,business,low,Internet Information Group,,,,ws102.iig.com.au,HTTP Server Test Page powered by CentOS-WebPanel.com,,y,"key right, but IIG is an IT/hosting provider: type should be host",claude
+110.34.52.174:2086,tmadev.com.au,hostname,business,low,GoHosting,,,,server.tmadev.com.au,,,y,,claude
+203.101.230.154:22,nectar.org.au,hostname,education,low,University of Queensland,,,,vm-203-101-230-154.qld.nectar.org.au,,,n,"Nectar is a research cloud; key names the cloud, not the user",claude
+103.100.39.112:22,kthomas.com.au,hostname,business,low,Mammoth Media Pty Ltd,,,,service.kthomas.com.au,,,?,plausible but unverifiable,claude
+149.171.103.119:5985,unsw.edu.au,ntlm_domain,education,high,University of New South Wales,,,ad.life.unsw.edu.au,,Not Found,E1_remote_access;E9_info_leak,y,,claude
+45.120.36.102:5985,ggiarchitects.com,ntlm_domain,business,high,LocalDC NBN,,,AD.MKY.GGIARCHITECTS.COM,mail.ipsonarchitecture.com.au,Not Found,E1_remote_access;E9_info_leak,y,,claude
+149.171.103.121:5985,unsw.edu.au,ntlm_domain,education,high,University of New South Wales,,,ad.life.unsw.edu.au,,Not Found,E1_remote_access;E9_info_leak,y,,claude
+223.27.29.45:5985,hosring24.com.au,ntlm_domain,business,high,Hostopia Australia Web Pty Ltd,,,VMH17089.hosring24.com.au,vmh17089.hosting24.com.au,Not Found,E1_remote_access;E4_eol_software;E9_info_leak,n,"typo-domain of hosting24 (host), typed business",claude
+123.209.115.23:5985,nsw.gov.au,ntlm_domain,government,high,Telstra Limited,,,bizlink.nsw.gov.au,,Not Found,E1_remote_access;E9_info_leak,y,,claude
+103.115.211.152:3389,queenadelaideclub.com,ntlm_domain,business,high,Westvic Broadband Pty Ltd,QACNS01.queenadelaideclub.com,,QACNS01.queenadelaideclub.com,northstar.queenadelaideclub.com,,E1_remote_access;E9_info_leak,y,,claude
