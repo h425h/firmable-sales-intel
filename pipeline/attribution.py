@@ -2,7 +2,7 @@
 
 Clue order (strongest first):
   1. NTLM domain that is a public domain (e.g. skyreach.com.au)            -> high
-  2. TLS certificate name (CN/SAN) on a non-provider domain                  -> high
+  2. TLS certificate common name (CN) on a non-provider domain                  -> high
   3. Certificate organisation (subject O) that isn't a vendor/default value  -> medium
   4. `org` when the organisation owns its own IP block (not ISP/host/cloud)  -> medium
   5. Hostname / reverse-DNS domain on a non-provider domain                  -> low
@@ -136,11 +136,10 @@ def attribute(d: dict, provider_orgs: frozenset = frozenset()) -> Owner:
         rd = registered_domain(nd)
         if rd and not PROVIDER_DOMAINS.search(rd):
             return Owner(rd, "ntlm_domain", _owner_type(rd, org), "high")   # a hosting domain is typed "host"
-    # 2. certificate name
-    for name in [subj.get("CN")] + list((d.get("ssl") or {}).get("cert", {}).get("extensions", {}) and [] or []):
-        rd = registered_domain(name)
-        if rd and rd != "example.com" and not PROVIDER_DOMAINS.search(rd):
-            return Owner(rd, "cert_name", _owner_type(rd, org), "high")     # a hosting domain is typed "host"
+    # 2. certificate common name (only the CN is read; Subject Alternative Names are a possible next step)
+    rd = registered_domain(subj.get("CN"))
+    if rd and rd != "example.com" and not PROVIDER_DOMAINS.search(rd):
+        return Owner(rd, "cert_name", _owner_type(rd, org), "high")         # a hosting domain is typed "host"
     # 3. certificate organisation
     o = (subj.get("O") or "").strip()
     cn = (subj.get("CN") or "").lower()

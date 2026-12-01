@@ -4,7 +4,7 @@ This is a tool that helps a cybersecurity vendor's sales rep decide which Austra
 
 - **Live app:** https://sales-intel-harsh.fly.dev (I've sent the access token separately). Accounts are split into three tiers (Call this week, Next up, Monitor). You can filter by state, industry, size, signal and confidence, open a call brief for each account, and star accounts into a shortlist that exports to CSV.
 - **Scale:** 16.9M records, 880,991 findings and 93,565 scored companies in about 18 minutes on my laptop.
-- **Ranking quality:** in my blind hand labels, 75% of the top 20 were accounts I'd call this week (AUC 0.98).
+- **Ranking quality:** in my blind hand labels, 75% of the top 20 were accounts I'd call this week (precision@20). The top 20 probably holds only about a third of all hot accounts, so recall is the weak side (section 5).
 - **LLM use:** two small classification tasks, each better than the non-LLM version I tried first. Running both over every Australian account cost $2.23.
 
 ## Contents
@@ -33,9 +33,9 @@ The pipeline processes and scores every record in every country.
 flowchart LR
     A[".jsonl.zst scan file<br/>138 GB, 65 zstd frames"] -->|"index frames<br/>(cached)"| B["Worker pool<br/>one task = one frame"]
     B --> P["Pass A<br/>org → domains<br/>find provider orgs"]
-    P --> C["Pass B per record:<br/>dedupe · tag noise ·<br/>attribute owner · 11 detectors"]
+    P --> C["Pass B per record:<br/>tag noise · attribute owner ·<br/>11 detectors"]
     C --> D[("Parquet lake<br/>scan_date=YYYY-MM-DD<br/>services + findings")]
-    D --> E["DuckDB scoring<br/>weights.yaml"]
+    D --> E["DuckDB scoring<br/>dedupe · weights.yaml"]
     L["LLM (Bedrock, cached)<br/>industry · provider vs customer"] --> E
     E --> F[("companies.parquet<br/>score · confidence · top 3 reasons")]
     F --> G["FastAPI app<br/>token-protected"]
@@ -98,20 +98,25 @@ The weights are in `scoring/weights.yaml`, so the whole dataset can be re-scored
 
 ## 5. How I measured whether it works
 
-I hand-labelled 60 Australian companies as hot, warm or cold without seeing their scores. Scripts are in `eval/`, details in `notes/EVALUATION.md`.
+I hand-labelled 60 Australian companies as hot, warm or cold without seeing their scores or ranks. Scripts are in `eval/`, details in `notes/EVALUATION.md`.
 
 | Measure | Result |
 |---|---|
-| Hot in the top 20 | 75% (95% CI 53–89%) |
-| Hot rate, ranks 21–300 / 301+ | 10% / 0% |
-| AUC, hot vs rest | 0.95 rules only, 0.98 with the LLM provider filter |
-| AUC without end-of-life detection | 0.53 |
-| AUC with all weights randomly ×0.5–1.5 | 0.94–0.99 |
+| Precision@20: hot in the top 20 | 75% (15/20, 95% CI 53–89%) |
+| Hot rate in ranks 21–300 / 301+ | 10% (2/20) / 0% (0/15) |
+| Estimated recall of the top 20 | about a third of all hot accounts (very uncertain, see below) |
+| AUC, hot vs rest (secondary) | 0.95 rules only, 0.98 with the LLM provider filter |
 
-- Most of the ranking comes from end-of-life software, which is its main risk.
+**Recall.** 10% of ranks 21–300 being hot means roughly 28 more hot accounts below the 15 in the top 20 (95% range 8–84). So "Call this week" probably finds about a third of the hot accounts. Both hot accounts I found in that band were at ranks 33 and 36, so most of them may sit in "Next up", but 20 labels can't show that.
+
+**Why the AUC looks high.** Two reasons. My definition of "hot" in `notes/LABELLING.md` (unsupported Exchange, exposed RDP/SMB/database) overlaps with the signals the score weights most, so part of the result is built in. That includes the "AUC 0.53 without end-of-life detection" ablation. The sample is also drawn from the top 20 and from deep ranks, so easy cases at both ends are over-represented. I treat AUC as a sanity check, not the headline.
+
 - Removing data exposure (E2) helped slightly, but I didn't retune on the same labels.
-- Attribution was 97% on rows I tuned on, but 88% on a fresh sample.
+- Attribution was 97% on the rows I tuned on, but 88% on a fresh sample.
 - The labels judge the evidence, not whether companies actually buy.
+- Next test: 30–40 new blind labels from ranks 21–300 (`eval/labels_round2.csv`, ready to fill in). That tightens recall and is a clean test of retuning E2.
+
+**An idea I didn't build.** 3 of the 15 hot accounts in the top 20 are IT services companies (nawalogic, azra, computerwerx). They are awkward to sell to directly, but a managed IT provider's exposure likely points to its clients' exposure. Flagging them as channel-partner leads, rather than direct prospects, could be worth more than the account itself.
 
 ## 6. LLMs: accuracy and cost
 
@@ -142,9 +147,19 @@ More detail is in `notes/SCALING.md`.
 
 ## 8. How I built it
 
-- I wrote `notes/DATA_NOTES.md` before any pipeline code, then rules in `CLAUDE.md`.
-- I wrote my trigger guesses down first, then revised them against the data (`notes/PROBLEM.md`).
-- Every signal was checked on 5 real records, which caught several false matches.
-- I measured on data I hadn't tuned on wherever I could.
-- 12 tests in `tests/` use hand-checked records, including two real bugs I hit.
-- I used Claude Code as a coding agent and checked its output against these notes.
+I used Claude Code as the coding agent. `notes/DATA_NOTES.md` came before any pipeline code, and `CLAUDE.md` turned it into rules for the agent, such as never decompressing to disk and never adding a signal without checking real records.
+
+Cases where the agent got something wrong, and how I caught it:
+
+| What went wrong | How I caught it | Fix |
+|---|---|---|
+| Records near zstd frame boundaries were counted twice: the reader didn't stop at the end of its frame | A test comparing the parallel count to the exact line count | A bounded reader per frame (`pipeline/frames.py`) |
+| The full run crashed on one record with a broken Unicode character | The 18-minute run died at one frame | Clean strings before writing Parquet, and skip bad records per frame instead of failing |
+| Detectors matched things that weren't there: "ClickHouse" on port 9000 behind home broadband, "Windows 7" guessed from a TCP fingerprint, HTTP/2 Rapid Reset on almost every server | Reading 5 real records per signal | Require a product match for shared ports, only trust explicit OS strings, drop bulk-matched CVEs (`notes/SIGNALS.md`) |
+| "Login" pages counted as value at risk, so routers and library catalogues looked sensitive | Same spot check | Only specific pages like webmail, patient or payment portals |
+| Generic domains like `com.pg` and `my.id` were treated as company names | Hand-checking 46 attributions | Handle generic second-level domains |
+| Attribution scored 97% after tuning, which looked too good | I re-checked on 30 untouched rows: 88% | Quote 88% and keep the tuned set separate |
+
+The "external review" commit came from asking a second reviewer to check phases 1–3. It found that 18 government and education orgs were wrongly flagged as hosting providers, ISPs and hosts were leaking into the top of the ranking, and the maturity penalty was hitting one-service companies (Webb Legal lost 10% for a single HSTS header). I fixed all three and recounted the signals.
+
+The tests in `tests/` (12) use hand-checked records and cover the bugs above, plus the app's token, rate limit, tiers and shortlist export.
