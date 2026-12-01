@@ -38,6 +38,14 @@ def points_sql(W: dict) -> str:
     return "CASE " + " ".join(parts) + " ELSE 0 END"
 
 
+def _llm_source(files: list[str]) -> str | None:
+    """First existing CSV of LLM labels (company,label,confidence), or None."""
+    for f in files:
+        if os.path.exists(f):
+            return f"(SELECT company AS owner_key, label, confidence::DOUBLE AS confidence FROM read_csv('{f}', header=true))"
+    return None
+
+
 def build_sql(W: dict, features: str) -> str:
     inf = W["inferred_multiplier"]
     frac = W["per_service"]["fraction_of_others"]
@@ -45,6 +53,22 @@ def build_sql(W: dict, features: str) -> str:
     v = W["value_at_risk"]; m = W["maturity"]
     req = ", ".join(f"'{s}'" for s in v["requires_any_of"])
     e3b = W["signals"].get("E3_edge_with_version_bonus", 0)
+    L = W.get("llm", {})
+    ind = _llm_source(L.get("industry", {}).get("files", [])) if L.get("industry") else None
+    rol = _llm_source(L.get("role", {}).get("files", [])) if L.get("role") else None
+    llm_joins = (f"LEFT JOIN {ind} ind USING (owner_key)\n" if ind else "") + (f"LEFT JOIN {rol} rol USING (owner_key)" if rol else "")
+    if ind:
+        I = L["industry"]; regs = ", ".join(f"'{x}'" for x in I["regulated"])
+        ind_cols = (f"CASE WHEN ind.confidence >= {I['min_conf']} THEN ind.label ELSE 'unknown' END AS industry, ind.confidence AS industry_conf, "
+                    f"CASE WHEN ind.confidence >= {I['min_conf']} AND ind.label IN ({regs}) THEN {I['regulated_boost']} ELSE 1.0 END::DOUBLE AS industry_multiplier,")
+    else:
+        ind_cols = "NULL AS industry, NULL::DOUBLE AS industry_conf, 1.0::DOUBLE AS industry_multiplier,"
+    if rol:
+        role_cols = (f"rol.label AS llm_role, rol.confidence AS llm_role_conf, "
+                     f"coalesce(rol.label = 'provider' AND rol.confidence >= {L['role']['exclude_provider_min_conf']}, false) AS llm_provider,")
+    else:
+        role_cols = "NULL AS llm_role, NULL::DOUBLE AS llm_role_conf, false AS llm_provider,"
+    llm_ctes = ""
     svc = f"read_parquet('{features}/scan_date=*/services/*.parquet', hive_partitioning = true)"
     fnd = f"read_parquet('{features}/scan_date=*/findings/*.parquet', hive_partitioning = true)"
     return f"""
@@ -104,19 +128,23 @@ reasons AS (
                 'evidence': ip || ':' || port}} ORDER BY points DESC, detail)[1:3] AS reasons
   FROM (SELECT DISTINCT ON (owner_key, detail) * FROM scored WHERE points > 0 ORDER BY owner_key, detail, points DESC)
   GROUP BY owner_key)
+{llm_ctes}
 SELECT c.*, e.exposed_services,
        round(e.exposure, 2)::DOUBLE AS exposure,
        CASE WHEN list_contains(cs.sigs, 'V1_value_at_risk') AND list_has_any(cs.sigs, [{req}]) THEN {v['multiplier']} ELSE 1.0 END::DOUBLE AS value_multiplier,
        CASE WHEN coalesce(w.web_services, 0) >= {m['min_web_services']}
                  AND w.mature_web::DOUBLE / w.web_services >= {m['min_share_of_web_services']}
             THEN 1 - least({m['max_penalty']}, {m['penalty_per_signal']} * w.max_m1) ELSE 1.0 END::DOUBLE AS maturity_multiplier,
-       round(e.exposure * value_multiplier * maturity_multiplier, 2)::DOUBLE AS priority,
+       {ind_cols}
+       {role_cols}
+       round(e.exposure * value_multiplier * maturity_multiplier * industry_multiplier, 2)::DOUBLE AS priority,
        r.reasons
 FROM exposure e
 JOIN company c USING (owner_key)
 LEFT JOIN company_sigs cs USING (owner_key)
 LEFT JOIN web w USING (owner_key)
 LEFT JOIN reasons r USING (owner_key)
+{llm_joins}
 """
 
 
@@ -139,9 +167,9 @@ def main() -> None:
     out = os.path.join(a.out, "companies.parquet")
     con.sql(f"COPY ({build_sql(W, a.features)}) TO '{out}' (FORMAT parquet, COMPRESSION zstd)")
     top = con.sql(f"""SELECT priority, owner_key, services, confidence, reasons[1].detail AS top_reason
-                      FROM '{out}' WHERE owner_type = 'business' AND au_share >= 0.5 AND NOT foreign_org
+                      FROM '{out}' WHERE owner_type = 'business' AND au_share >= 0.5 AND NOT foreign_org AND NOT llm_provider
                       ORDER BY priority DESC, owner_key LIMIT 15""").fetchall()
-    n = con.sql(f"SELECT count(*), count(*) FILTER (WHERE owner_type='business'), count(*) FILTER (WHERE owner_type='business' AND au_share >= 0.5 AND NOT foreign_org) FROM '{out}'").fetchall()[0]
+    n = con.sql(f"SELECT count(*), count(*) FILTER (WHERE owner_type='business'), count(*) FILTER (WHERE owner_type='business' AND au_share >= 0.5 AND NOT foreign_org AND NOT llm_provider) FROM '{out}'").fetchall()[0]
     print(f"wrote {out}: {n[0]:,} companies with exposure ({n[1]:,} business, {n[2]:,} in the AU default view)")
     for p, k, s, c, r in top:
         print(f"  {p:6.2f}  {k:<34} {s:>4} svc  {c:<6}  {r}")

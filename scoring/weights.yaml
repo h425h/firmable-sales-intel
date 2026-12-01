@@ -50,3 +50,13 @@ maturity:                         # M1
 
 owner_type_rules:                 # owner type comes from Step 24 attribution
   score_only: [business]          # isp, host, cloud, government, education, enterprise, foreign, unknown are tagged, not scored by default
+
+llm:                              # Step 32: narrow LLM labels joined into scoring (see notes/EVALUATION.md)
+  role:                           # Haiku: 94% vs rules 77% on 48 hand-labelled companies, $0.58 per 1,000
+    files: [data/llm/role_haiku_au_view.csv, data/llm/role_haiku_labelled.csv]
+    exclude_provider_min_conf: 0.7    # providers the rules missed leave the default view (tagged, not deleted)
+  industry:                       # Sonnet: 73% (96% when confidence >= 0.7) vs keywords 27%, $1.68 per 1,000
+    files: [data/llm/industry_sonnet_au_view.csv, data/llm/industry_sonnet_labelled.csv]
+    min_conf: 0.7
+    regulated: [healthcare, legal, accounting_finance, real_estate]   # AML/CTF Tranche 2, Privacy Act, APRA sectors
+    regulated_boost: 1.0          # tested at 1.1: AUC +0.002 (noise), so off; industry stays a label/filter
