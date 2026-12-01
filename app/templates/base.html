@@ -24,8 +24,35 @@ button{padding:7px 14px;border:0;border-radius:6px;background:var(--accent);colo
 .score{font-size:28px;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .grid div span{display:block;color:var(--muted);font-size:12px}.pager{margin-top:12px;display:flex;gap:12px;align-items:center}
 .note{color:var(--muted);font-size:12px}
+.tiers{display:flex;gap:10px;margin:0 0 16px;flex-wrap:wrap}.tiers a{flex:1;min-width:180px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink)}
+.tiers a:hover{text-decoration:none;border-color:var(--accent)}.tiers a.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tiers b{display:block;font-size:22px}.tiers span{color:var(--muted);font-size:12px}
+.t1{color:var(--hot)}.t2{color:var(--warn)}.t3{color:var(--muted)}
+form.filters .checks label{flex-direction:row;align-items:center;gap:5px}
+.tierpill{white-space:nowrap;display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.tp1{background:var(--hotbg);color:var(--hot)}.tp2{background:var(--warnbg);color:var(--warn)}.tp3{background:#eef0f3;color:var(--muted)}
+tr.group td{background:#fafbfc;font-weight:650;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.star{background:none;border:0;padding:0 4px;font-size:18px;line-height:1;cursor:pointer;color:#c4c9d1}.star.on{color:#e3a008}
+.brief{border-left:4px solid var(--accent)}.brief .sum{font-size:16px;font-weight:600;margin:4px 0 10px}
+@media print{header,.noprint,form.filters{display:none!important}body{background:#fff}main{padding:0}.card{border:0;padding:0}}
 </style></head><body>
 <header><span class="brand">Security sales intelligence</span>
-<nav><a href="/">Accounts</a><a href="/method">How it works</a><a href="/logout">Log out</a></nav>
+<nav><a href="/">Accounts</a><a href="/shortlist">My shortlist (<span id="sl-n">0</span>)</a><a href="/method">How it works</a><a href="/logout">Log out</a></nav>
 <span class="meta">Scan {{ scan_date }}</span></header>
-<main>{% block body %}{% endblock %}</main></body></html>
+<main>{% block body %}{% endblock %}</main>
+<script>
+/* Shortlist: kept in this browser only (localStorage), so a rep can star accounts and export just those. */
+const SL = {
+  get() { try { return JSON.parse(localStorage.getItem("fsi_shortlist") || "[]"); } catch (e) { return []; } },
+  set(v) { try { localStorage.setItem("fsi_shortlist", JSON.stringify(v)); } catch (e) {} SL.paint(); },
+  has(k) { return SL.get().includes(k); },
+  toggle(k) { const v = SL.get(); const i = v.indexOf(k); i < 0 ? v.push(k) : v.splice(i, 1); SL.set(v); },
+  paint() {
+    const n = document.getElementById("sl-n"); if (n) n.textContent = SL.get().length;
+    document.querySelectorAll("[data-star]").forEach(b => { const on = SL.has(b.dataset.star); b.classList.toggle("on", on);
+      b.textContent = on ? "★" : "☆"; b.title = on ? "Remove from shortlist" : "Add to shortlist"; });
+  }
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-star]"); if (b) { e.preventDefault(); e.stopPropagation(); SL.toggle(b.dataset.star); } });
+SL.paint();
+</script>{% block scripts %}{% endblock %}</body></html>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}My shortlist{% endblock %}{% block body %}
+<h1>My shortlist</h1>
+<p class="sub">Accounts you starred, kept in this browser only. Export them with the reasons, evidence and a suggested opener for each.</p>
+<div class="card" style="display:flex;gap:12px;align-items:center"><span id="info" class="note">Loading…</span><span style="flex:1"></span>
+<a id="exp" href="#">Export CSV</a><a href="#" id="clr" style="color:var(--hot)">Clear shortlist</a></div>
+<table><thead><tr><th></th><th>Company</th><th class="num">Priority</th><th>Tier</th><th>Top reason</th><th>Location</th></tr></thead><tbody id="tb"></tbody></table>
+{% endblock %}
+{% block scripts %}<script>
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function render() {
+  const keys = SL.get(), q = encodeURIComponent(keys.join(","));
+  document.getElementById("exp").href = "/export.csv?keys=" + q;
+  if (!keys.length) { document.getElementById("info").textContent = "No accounts yet. Star accounts (☆) on the list or an account page.";
+    document.getElementById("tb").innerHTML = ""; return; }
+  fetch("/api/companies?limit=200&keys=" + q).then(r => r.json()).then(d => {
+    document.getElementById("info").textContent = d.total + " account" + (d.total === 1 ? "" : "s") + ", ranked by priority";
+    document.getElementById("tb").innerHTML = d.companies.map(r => { const x = (r.reasons || [])[0] || {};
+      return `<tr><td><button class="star on" data-star="${esc(r.company)}">★</button></td>
+      <td><a href="/company/${encodeURIComponent(r.company)}"><b>${esc(r.company)}</b></a></td><td class="num"><b>${r.priority.toFixed(1)}</b></td>
+      <td><span class="tierpill tp${r.tier}">${esc(r.tier_name)}</span></td>
+      <td>${esc(x.detail)} <span class="pill ${esc(x.certainty)}">${esc(x.certainty)}</span> <span class="ev">${esc(x.evidence)}</span></td>
+      <td>${esc(r.city)}${r.state ? ", " + esc(r.state) : ""}</td></tr>`; }).join("");
+    SL.paint();
+  });
+}
+document.getElementById("clr").onclick = e => { e.preventDefault(); if (SL.get().length) { SL.set([]); render(); } };
+document.addEventListener("click", e => { if (e.target.closest("[data-star]")) setTimeout(render, 0); });
+render();
+</script>{% endblock %}

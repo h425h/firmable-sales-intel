@@ -1,8 +1,26 @@
 {% extends "base.html" %}{% block title %}{{ c.owner_key }}{% endblock %}{% block body %}
-<p class="note"><a href="/">&larr; All accounts</a></p>
-<h1>{{ c.owner_key }}</h1>
+<p class="note noprint"><a href="/">&larr; All accounts</a></p>
+<div style="display:flex;align-items:flex-start;gap:12px">
+<div style="flex:1"><h1>{{ c.owner_key }} <button class="star noprint" data-star="{{ c.owner_key }}" style="font-size:22px">☆</button></h1>
 <p class="sub">{{ c.city or '' }}{% if c.region %}, {{ c.region }}{% endif %} · {{ (c.industry or 'unknown').replace('_',' ') }} · owner confidence <span class="pill {{ c.confidence }}">{{ c.confidence }}</span>
-{% if c.owner_type != 'business' %}<span class="tag">{{ c.owner_type }}</span>{% endif %}{% if c.llm_provider %}<span class="tag">provider (LLM)</span>{% endif %}</p>
+{% if c.owner_type != 'business' %}<span class="tag">{{ c.owner_type }}</span>{% endif %}{% if c.llm_provider %}<span class="tag">provider (LLM)</span>{% endif %}</p></div>
+<div style="text-align:right"><span class="tierpill tp{{ c.tier }}" style="font-size:13px">{{ tiers[c.tier] }}</span>
+{% if c.rank_au %}<div class="note" style="margin-top:4px">#{{ c.rank_au }} of {{ n_au }} in Australia · #{{ c.rank_state }} in {{ c.region }}</div>{% endif %}</div>
+</div>
+
+<div class="card brief">
+<div style="display:flex;align-items:center;gap:8px"><b>Call brief</b><span style="flex:1"></span>
+<button class="noprint" onclick="window.print()" style="background:#fff;color:var(--accent);border:1px solid var(--line)">Print</button></div>
+{% if b.summary %}<div class="sum">{{ b.summary }}</div>{% endif %}
+<div class="note" style="margin-bottom:8px">{{ b.who }}{% if b.who %} · {% endif %}{{ c.services }} internet-facing service{{ 's' if c.services != 1 }} on {{ c.ips }} IP{{ 's' if c.ips != 1 }}</div>
+<b style="font-size:13px">Talking points</b>
+<ol style="margin:6px 0 12px;padding-left:20px">{% for x in b.points %}<li class="reason">{{ x.detail }} <span class="pill {{ x.certainty }}">{{ x.certainty }}</span> <span class="ev"><a href="#{{ x.evidence }}">{{ x.evidence }}</a></span></li>{% endfor %}</ol>
+{% if b.opener %}<b style="font-size:13px">Suggested opener</b>
+<div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><p id="op" style="margin:0;flex:1;background:var(--bg);padding:10px 12px;border-radius:8px">{{ b.opener }}</p>
+<button class="noprint" onclick="navigator.clipboard.writeText(document.getElementById('op').innerText);this.innerText='Copied'">Copy</button></div>
+<p class="note">Built from the scan evidence only (no LLM). Observed = seen directly; inferred = guessed from a version string.</p>{% endif %}
+</div>
+
 <div class="card grid">
 <div><span>Priority</span><div class="score">{{ "%.1f"|format(c.priority) }}</div></div>
 <div><span>Exposure score</span><b>{{ "%.2f"|format(c.exposure) }}</b><div class="note">best service + 20% of up to 3 more</div></div>
@@ -10,20 +28,19 @@
 <div><span>Security maturity</span><b>×{{ c.maturity_multiplier }}</b><div class="note">WAF / headers on most web services</div></div>
 <div><span>Services</span><b>{{ c.exposed_services }} of {{ c.services }} exposed</b><div class="note">{{ c.ips }} IP addresses</div></div>
 </div>
-<h2>Why now</h2><div class="card">
-{% for x in (c.reasons or []) %}<div class="reason"><b>{{ x.detail }}</b> <span class="pill {{ x.certainty }}">{{ x.certainty }}</span> <span class="ev"><a href="#{{ x.evidence }}">{{ x.evidence }}</a></span> <span class="note">{{ x.points }} pts</span></div>{% endfor %}
-<p class="note">Observed = seen directly in the scan. Inferred = guessed from a version string (counts half).</p></div>
+
 <h2>Who this is, and how we know</h2><div class="card">
-<div class="reason">Identified via <b>{{ (c.evidence[0].owner_method if c.evidence else 'n/a').replace('_',' ') }}</b> (confidence {{ c.confidence }}).</div>
+<div class="reason">Identified via <b>{{ (c.owner_method or 'n/a').replace('_',' ') }}</b> (confidence {{ c.confidence }}).</div>
 {% if c.industry_reason %}<div class="reason">Industry (LLM, {{ "%.2f"|format(c.industry_conf or 0) }}): <b>{{ (c.industry or 'unknown').replace('_',' ') }}</b> <span class="note">{{ c.industry_reason }}</span></div>{% endif %}
 {% if c.role_reason %}<div class="reason">Customer or provider (LLM, {{ "%.2f"|format(c.llm_role_conf or 0) }}): <b>{{ c.llm_role }}</b> <span class="note">{{ c.role_reason }}</span></div>{% endif %}
 </div>
-<h2>Evidence ({{ c.evidence|length }} services with findings)</h2>
-<table><thead><tr><th>Service</th><th>What it is</th><th>Names seen</th><th>Findings</th></tr></thead><tbody>
+<h2>Evidence ({{ c.evidence|length }} service{{ "s" if c.evidence|length != 1 }} with findings, strongest first)</h2>
+<table><thead><tr><th>Service</th><th>What it is</th><th>Names seen</th><th>Findings</th><th class="num">Service score</th></tr></thead><tbody>
 {% for s in c.evidence %}<tr id="{{ s.ip }}:{{ s.port }}"><td class="ev">{{ s.ip }}:{{ s.port }}/{{ s.transport }}<div class="note">{{ s.org }}{% if s.city %} · {{ s.city }}{% endif %}</div></td>
 <td>{{ s.product or s.module or '' }} {{ s.version or '' }}{% if s.title %}<div class="note">“{{ s.title }}”</div>{% endif %}</td>
 <td class="ev">{{ s.cert_cn or '' }}{% if s.hostname %}<div>{{ s.hostname }}</div>{% endif %}</td>
-<td>{% for f in s.findings %}<div class="reason">{{ f.detail }} <span class="pill {{ f.certainty }}">{{ f.certainty }}</span></div>{% endfor %}</td></tr>{% endfor %}
+<td>{% for f in s.findings %}<div class="reason">{{ f.detail }} <span class="pill {{ f.certainty }}">{{ f.certainty }}</span>{% if f.points %} <span class="note">{{ "%.1f"|format(f.points) }} pts</span>{% endif %}</div>{% endfor %}</td>
+<td class="num">{{ "%.2f"|format(s.score) }}</td></tr>{% endfor %}
 </tbody></table>
-<p class="note">JSON: <a href="/api/companies/{{ c.owner_key }}">/api/companies/{{ c.owner_key }}</a></p>
+<p class="note noprint">JSON: <a href="/api/companies/{{ c.owner_key }}">/api/companies/{{ c.owner_key }}</a></p>
 {% endblock %}

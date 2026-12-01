@@ -1,29 +1,46 @@
 {% extends "base.html" %}{% block body %}
 <h1>Accounts to work this week</h1>
-<p class="sub">{{ "{:,}".format(total) }} companies {% if args.market == 'au' %}in Australia{% else %}worldwide (top 5,000 + Australia){% endif %}, ranked by priority. Every reason links to the evidence behind it.</p>
+<p class="sub">{{ "{:,}".format(total) }} companies {% if args.market == 'au' %}in Australia{% else %}worldwide (top 5,000 + Australia){% endif %}{% if args.tier %} · {{ tiers[args.tier|int] }}{% endif %}. Each reason links to the service behind it. Star accounts (☆) to build a shortlist.</p>
+
+<div class="tiers">
+{% for t, name in tiers.items() %}<a href="/?{{ qs_notier }}{{ '&' if qs_notier }}tier={{ t }}" class="{{ 'on' if args.tier == t|string }}">
+<b class="t{{ t }}">{{ tier_counts.get(t, 0) }}</b>{{ name }}
+<span>{% if t == 1 %}top of the ranking: in blind labels 75% of these were worth a call{% elif t == 2 %}solid gaps, work after tier 1{% else %}minor or uncertain gaps{% endif %}</span></a>{% endfor %}
+{% if args.tier %}<a href="/?{{ qs_notier }}" style="flex:0 0 auto;min-width:0;display:grid;place-items:center">Show all</a>{% endif %}
+</div>
+
 <div class="card"><form class="filters" method="get">
-<label>Market<select name="market"><option value="au" {{'selected' if args.market=='au'}}>Australia</option><option value="all" {{'selected' if args.market=='all'}}>All countries</option></select></label>
+<label>Search<input type="text" name="q" value="{{ args.q }}" placeholder="company or city"></label>
 <label>State<select name="state"><option value="">Any</option>{% for s in states %}<option {{'selected' if args.state==s}}>{{ s }}</option>{% endfor %}</select></label>
 <label>Industry<select name="industry"><option value="">Any</option>{% for i in industries %}<option value="{{ i }}" {{'selected' if args.industry==i}}>{{ i.replace('_',' ') }}</option>{% endfor %}</select></label>
+<label>Size (internet footprint)<select name="size"><option value="">Any</option>{% for k,(lab,_) in sizes.items() %}<option value="{{ k }}" {{'selected' if args.size==k}}>{{ lab }}</option>{% endfor %}</select></label>
 <label>Has signal<select name="signal"><option value="">Any</option>{% for k,v in signals.items() if k.startswith('E') %}<option value="{{ k }}" {{'selected' if args.signal==k}}>{{ v }}</option>{% endfor %}</select></label>
 <label>Owner confidence<select name="confidence"><option value="">Any</option><option value="medium" {{'selected' if args.confidence=='medium'}}>Medium or high</option><option value="high" {{'selected' if args.confidence=='high'}}>High only</option></select></label>
-<label>Search<input type="text" name="q" value="{{ args.q }}" placeholder="company or city"></label>
-<button>Apply</button> <a href="/export.csv?{{ qs }}">Export CSV</a>
+<label>Sort by<select name="sort"><option value="priority" {{'selected' if args.sort=='priority'}}>Priority</option><option value="exposed" {{'selected' if args.sort=='exposed'}}>Most exposed services</option><option value="size" {{'selected' if args.sort=='size'}}>Largest footprint</option><option value="name" {{'selected' if args.sort=='name'}}>Name</option></select></label>
+{% if args.tier %}<input type="hidden" name="tier" value="{{ args.tier }}">{% endif %}
+<button>Apply</button> <a href="/">Reset</a> <a href="/export.csv?{{ qs }}">Export CSV</a>
+<div class="checks"><label><input type="checkbox" name="observed" value="1" {{'checked' if args.observed}}> <b>only accounts with an observed finding</b> (not just version guesses)</label>
+<label><input type="checkbox" name="market" value="all" {{'checked' if args.market=='all'}}> all countries</label></div>
 <div class="checks"><span>Excluded by default (tagged, not deleted):</span>
 <label><input type="checkbox" name="show_providers" value="1" {{'checked' if args.show_providers}}> providers found by the LLM</label>
 <label><input type="checkbox" name="show_foreign" value="1" {{'checked' if args.show_foreign}}> foreign-registered orgs</label>
 <label><input type="checkbox" name="show_nonbusiness" value="1" {{'checked' if args.show_nonbusiness}}> government, education, hosts, ISPs, enterprise</label></div>
 </form></div>
-<table><thead><tr><th>#</th><th>Company</th><th class="num">Priority</th><th>Owner confidence</th><th>Industry</th><th>Location</th><th>Why now (top reasons)</th></tr></thead><tbody>
-{% for r in rows %}<tr>
+
+<table><thead><tr><th></th><th>#</th><th>Company</th><th class="num">Priority</th><th>Why now (top reasons)</th><th>Industry</th><th>Location</th><th>Owner confidence</th></tr></thead><tbody>
+{% set ns = namespace(t=0) %}
+{% for r in rows %}
+{% if args.sort == 'priority' and r.tier != ns.t %}{% set ns.t = r.tier %}<tr class="group"><td colspan="8"><span class="t{{ r.tier }}">●</span> {{ tiers[r.tier] }}</td></tr>{% endif %}
+<tr>
+<td><button class="star" data-star="{{ r.company }}">☆</button></td>
 <td class="num">{{ offset + loop.index }}</td>
-<td><a href="/company/{{ r.company }}">{{ r.company }}</a>{% if r.owner_type != 'business' %}<span class="tag">{{ r.owner_type }}</span>{% endif %}{% if r.llm_provider %}<span class="tag">provider (LLM)</span>{% endif %}{% if r.foreign_org %}<span class="tag">foreign org</span>{% endif %}
+<td><a href="/company/{{ r.company }}"><b>{{ r.company }}</b></a>{% if r.owner_type != 'business' %}<span class="tag">{{ r.owner_type }}</span>{% endif %}{% if r.llm_provider %}<span class="tag">provider (LLM)</span>{% endif %}{% if r.foreign_org %}<span class="tag">foreign org</span>{% endif %}
 <div class="note">{{ r.exposed_services }} of {{ r.services }} service{{ "s" if r.services != 1 }} exposed</div></td>
-<td class="num"><b>{{ "%.1f"|format(r.priority) }}</b></td>
-<td><span class="pill {{ r.confidence }}">{{ r.confidence }}</span></td>
-<td>{{ r.industry.replace('_',' ') }}</td><td>{{ r.city or '' }}{% if r.state %}, {{ r.state }}{% endif %}</td>
+<td class="num"><b>{{ "%.1f"|format(r.priority) }}</b>{% if args.sort != 'priority' %}<div><span class="tierpill tp{{ r.tier }}">{{ tiers[r.tier] }}</span></div>{% endif %}</td>
 <td>{% for x in (r.reasons or []) %}<div class="reason">{{ x.detail }} <span class="pill {{ x.certainty }}">{{ x.certainty }}</span> <span class="ev">{{ x.evidence }}</span></div>{% endfor %}</td>
-</tr>{% else %}<tr><td colspan="7">No companies match these filters.</td></tr>{% endfor %}
+<td>{{ r.industry.replace('_',' ') }}</td><td>{{ r.city or '' }}{% if r.state %}, {{ r.state }}{% endif %}</td>
+<td><span class="pill {{ r.confidence }}">{{ r.confidence }}</span></td>
+</tr>{% else %}<tr><td colspan="8">No companies match these filters. <a href="/">Reset</a></td></tr>{% endfor %}
 </tbody></table>
-<div class="pager">{% if page > 1 %}<a href="/?{{ qs }}&page={{ page-1 }}">&larr; Previous</a>{% endif %}<span class="note">Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="/?{{ qs }}&page={{ page+1 }}">Next &rarr;</a>{% endif %}</div>
+<div class="pager">{% if page > 1 %}<a href="/?{{ qs }}{{ '&' if qs }}page={{ page-1 }}">&larr; Previous</a>{% endif %}<span class="note">Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="/?{{ qs }}{{ '&' if qs }}page={{ page+1 }}">Next &rarr;</a>{% endif %}</div>
 {% endblock %}

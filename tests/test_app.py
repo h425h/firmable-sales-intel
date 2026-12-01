@@ -50,3 +50,21 @@ def test_login_rate_limit(client):
     m.HITS.clear()
     codes = [c.post("/login", data={"token": "nope"}, follow_redirects=False).status_code for _ in range(12)]
     assert codes[:10] == [303] * 10 and codes[-1] == 429
+
+
+
+def test_sales_workflow(client):
+    """Tiers, rep filters, call brief and shortlist export."""
+    c, m = client
+    h = {"Authorization": f"Bearer {TOKEN}"}
+    t1 = c.get("/api/companies?tier=1&limit=500", headers=h).json()
+    assert t1["total"] >= 15 and all(r["tier"] == 1 for r in t1["companies"])
+    obs = c.get("/api/companies?observed=1&size=1&sort=exposed", headers=h)
+    assert obs.status_code == 200 and all(r["services"] == 1 for r in obs.json()["companies"])
+    top = [r["company"] for r in t1["companies"][:3]]
+    page = c.get(f"/company/{top[0]}", headers=h).text
+    assert "Call brief" in page and "Suggested opener" in page
+    csv_text = c.get("/export.csv?keys=" + ",".join(top), headers=h).text.splitlines()
+    assert len(csv_text) == 4 and csv_text[0].endswith("opener")
+    assert c.get("/export.csv?keys=", headers=h).text.count("\n") == 1      # empty shortlist exports only the header
+    assert c.get("/shortlist", headers=h).status_code == 200
