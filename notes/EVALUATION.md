@@ -45,9 +45,9 @@ Labels: 17 hot, 13 warm, 30 cold.
 |---|---|---|---|
 | Rules only | 0.952 | 75% | 0 |
 | + LLM role filter | **0.977** | **80%** | 16 |
-| + regulated-industry boost ×1.1 | 0.979 | 80% | 16 |
+| + regulated-industry boost ×1.1 | 0.979 (industry labels for the labelled set only); **0.968** once all 1,016 AU-view companies had industry labels | 80% | 16 |
 
-The role filter helps; the **industry boost adds 0.002, within noise**, so the "evidence × context" hypothesis from `PROBLEM.md` is **not supported** by this data. Industry stays as a label and filter for reps; the boost is set to ×1.0.
+The role filter helps; the **industry boost adds 0.002 at best (within noise) and costs 0.009 once every company has an industry label**, so the "evidence × context" hypothesis from `PROBLEM.md` is **not supported** by this data. Industry stays as a label and filter for reps; the boost is set to ×1.0.
 
 ## Cost of running it for real
 
