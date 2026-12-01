@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Security sales intelligence{% endblock %}</title>
+<style>
+:root{--ink:#16181d;--muted:#5d6470;--line:#e3e6ea;--bg:#f7f8fa;--card:#fff;--accent:#2457d6;--hot:#b42318;--hotbg:#fdecea;--ok:#137333;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fef7e0}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:24px}
+header .brand{font-weight:650}header nav a{margin-right:16px;color:var(--muted)}header .meta{margin-left:auto;color:var(--muted);font-size:12px}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 48px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}.sub{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent}
+.high{background:var(--okbg);color:var(--ok)}.medium{background:var(--warnbg);color:var(--warn)}.low,.none{background:#eef0f3;color:var(--muted)}
+.observed{background:var(--hotbg);color:var(--hot)}.inferred{background:#eef0f3;color:var(--muted)}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;background:#eef0f3;color:var(--muted);font-size:11px;margin-left:4px}
+form.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}form.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+select,input[type=text],input[type=password]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+button{padding:7px 14px;border:0;border-radius:6px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.checks{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-basis:100%;align-items:center;flex-wrap:wrap}.checks label{flex-direction:row;align-items:center;gap:4px}
+.reason{margin:2px 0}.ev{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted)}
+.score{font-size:28px;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.grid div span{display:block;color:var(--muted);font-size:12px}.pager{margin-top:12px;display:flex;gap:12px;align-items:center}
+.note{color:var(--muted);font-size:12px}
+</style></head><body>
+<header><span class="brand">Security sales intelligence</span>
+<nav><a href="/">Accounts</a><a href="/method">How it works</a><a href="/logout">Log out</a></nav>
+<span class="meta">Scan {{ scan_date }}</span></header>
+<main>{% block body %}{% endblock %}</main></body></html>

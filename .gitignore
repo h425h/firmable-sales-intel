@@ -21,3 +21,9 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .DS_Store
+
+# Exported app bundle and LLM outputs name real companies: deployed from disk, never committed
+app/data/
+data/llm/
+data/scores/
+data/shots/
