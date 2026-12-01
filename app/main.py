@@ -164,7 +164,7 @@ def filters(market="au", state="", industry="", signal="", confidence="", q="", 
     if size in SIZES:
         where.append(SIZES[size][1])
     if observed:
-        where.append("len(list_filter(reasons, x -> x.certainty = 'observed')) > 0")
+        where.append("owner_key IN (SELECT owner_key FROM findings WHERE certainty = 'observed' AND points > 0)")
     if signal:
         where.append("owner_key IN (SELECT owner_key FROM findings WHERE signal = ?)"); params.append(signal)
     if q:

@@ -1,4 +1,4 @@
-app = "firmable-sales-intel-harsh"
+app = "sales-intel-harsh"
 primary_region = "syd"
 
 [build]
