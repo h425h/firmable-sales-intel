@@ -52,7 +52,7 @@ tr.group td{background:#fafbfc;font-weight:650;font-size:12px;color:var(--muted)
 <main id="app" style="display:none"><div class="loading">Loading data…</div></main>
 <script>
 /* ---------- auth gate (SHA-256, sessionStorage) ---------- */
-const TOKEN_HASH = "5249f4fcc629efa0e6d6b2bf746b6c5de61611ce719ad61ac820fbe5c8cece66";
+const TOKEN_HASH = "628ae8090ded6b4a8033ecc318be54a1352fba26d035cb591805dae140e45820";
 async function sha256(s){const d=new TextEncoder().encode(s);const h=await crypto.subtle.digest("SHA-256",d);return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
 function showApp(){document.getElementById("login-screen").style.display="none";document.querySelector("header").style.display="";document.getElementById("app").style.display="";init()}
 function showLogin(){document.getElementById("login-screen").style.display="";document.querySelector("header").style.display="none";document.getElementById("app").style.display="none"}
