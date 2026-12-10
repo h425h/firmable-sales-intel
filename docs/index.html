@@ -1,0 +1,364 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security sales intelligence</title>
+<style>
+:root{--ink:#16181d;--muted:#5d6470;--line:#e3e6ea;--bg:#f7f8fa;--card:#fff;--accent:#2457d6;--hot:#b42318;--hotbg:#fdecea;--ok:#137333;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fef7e0}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:24px}
+header .brand{font-weight:650}header nav a{margin-right:16px;color:var(--muted)}header .meta{margin-left:auto;color:var(--muted);font-size:12px}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 48px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}.sub{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent}
+.high{background:var(--okbg);color:var(--ok)}.medium{background:var(--warnbg);color:var(--warn)}.low,.none{background:#eef0f3;color:var(--muted)}
+.observed{background:var(--hotbg);color:var(--hot)}.inferred{background:#eef0f3;color:var(--muted)}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;background:#eef0f3;color:var(--muted);font-size:11px;margin-left:4px}
+form.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}form.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+select,input[type=text]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+button{padding:7px 14px;border:0;border-radius:6px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.checks{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-basis:100%;align-items:center;flex-wrap:wrap}.checks label{flex-direction:row;align-items:center;gap:4px}
+.reason{margin:2px 0}.ev{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted)}
+.score{font-size:28px;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.grid div span{display:block;color:var(--muted);font-size:12px}.pager{margin-top:12px;display:flex;gap:12px;align-items:center}
+.note{color:var(--muted);font-size:12px}
+.tiers{display:flex;gap:10px;margin:0 0 16px;flex-wrap:wrap}.tiers a{flex:1;min-width:180px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink)}
+.tiers a:hover{text-decoration:none;border-color:var(--accent)}.tiers a.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tiers b{display:block;font-size:22px}.tiers span{color:var(--muted);font-size:12px}
+.t1{color:var(--hot)}.t2{color:var(--warn)}.t3{color:var(--muted)}
+form.filters .checks label{flex-direction:row;align-items:center;gap:5px}
+.tierpill{white-space:nowrap;display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.tp1{background:var(--hotbg);color:var(--hot)}.tp2{background:var(--warnbg);color:var(--warn)}.tp3{background:#eef0f3;color:var(--muted)}
+tr.group td{background:#fafbfc;font-weight:650;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.star{background:none;border:0;padding:0 4px;font-size:18px;line-height:1;cursor:pointer;color:#c4c9d1}.star.on{color:#e3a008}
+.brief{border-left:4px solid var(--accent)}.brief .sum{font-size:16px;font-weight:600;margin:4px 0 10px}
+.loading{text-align:center;padding:60px 20px;color:var(--muted)}
+@media print{header,.noprint,form.filters{display:none!important}body{background:#fff}main{padding:0}.card{border:0;padding:0}}
+</style></head><body>
+<header><span class="brand">Security sales intelligence</span>
+<nav><a href="#/">Accounts</a><a href="#/shortlist">My shortlist (<span id="sl-n">0</span>)</a><a href="#/method">How it works</a></nav>
+<span class="meta" id="scan-date"></span></header>
+<main id="app"><div class="loading">Loading data…</div></main>
+<script>
+const PAGE_SIZE = 50;
+const SIGNALS = {
+  E1_remote_access:"Remote access exposed",E2_data_exposure:"Data store or files exposed",
+  E3_edge_device:"Edge device admin/VPN page",E4_eol_software:"End-of-life software",
+  E5_weak_crypto:"Weak encryption or VPN config",E6_cert_hygiene:"Certificate hygiene",
+  E7_known_cve:"Known high-impact CVE",E8_ot_iot:"OT / IoT / NAS exposed",E9_info_leak:"Information leak",
+  V1_value_at_risk:"Sensitive access (value at risk)",M1_maturity:"Security maturity (lowers priority)"
+};
+const INDUSTRIES = ["healthcare","legal","accounting_finance","real_estate","education","government",
+  "manufacturing_industrial","retail_ecommerce","hospitality_travel","it_technology","telecom_hosting",
+  "construction_engineering","nonprofit_community","media_marketing","transport_logistics",
+  "energy_utilities","other","unknown"];
+const TIERS = {1:"Call this week",2:"Next up",3:"Monitor"};
+const SIZES = {"1":"1 service","2-5":"2-5 services","6+":"6+ services"};
+
+let DATA = null, detailCache = {}, currentPage = 1;
+let A = {market:"au",state:"",industry:"",signal:"",confidence:"",q:"",tier:"",size:"",sort:"priority",
+         observed:false,show_providers:false,show_foreign:false,show_nonbusiness:false};
+
+const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const getTier = p => p >= DATA.tier1 ? 1 : p >= DATA.tier2 ? 2 : 3;
+
+/* ---------- shortlist (localStorage) ---------- */
+const SL = {
+  get(){try{return JSON.parse(localStorage.getItem("fsi_shortlist")||"[]")}catch{return[]}},
+  set(v){try{localStorage.setItem("fsi_shortlist",JSON.stringify(v))}catch{}SL.paint()},
+  has(k){return SL.get().includes(k)},
+  toggle(k){const v=SL.get(),i=v.indexOf(k);i<0?v.push(k):v.splice(i,1);SL.set(v)},
+  paint(){
+    const n=document.getElementById("sl-n");if(n)n.textContent=SL.get().length;
+    document.querySelectorAll("[data-star]").forEach(b=>{const on=SL.has(b.dataset.star);
+      b.classList.toggle("on",on);b.textContent=on?"★":"☆";b.title=on?"Remove from shortlist":"Add to shortlist"});
+  }
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-star]");if(b){e.preventDefault();e.stopPropagation();SL.toggle(b.dataset.star)}});
+
+/* ---------- filtering / sorting ---------- */
+function filterCompanies(a){
+  return DATA.companies.filter(c=>{
+    if(a.market==="au"){if(c.au_share<0.5)return false;if(!a.show_foreign&&c.foreign_org)return false}
+    if(!a.show_nonbusiness&&c.owner_type!=="business")return false;
+    if(!a.show_providers&&c.llm_provider)return false;
+    if(a.state&&c.region!==a.state)return false;
+    if(a.industry&&(c.industry||"unknown")!==a.industry)return false;
+    if(a.confidence==="high"&&c.confidence!=="high")return false;
+    if(a.confidence==="medium"&&c.confidence!=="high"&&c.confidence!=="medium")return false;
+    if(a.tier&&getTier(c.priority)!==+a.tier)return false;
+    if(a.size==="1"&&c.services!==1)return false;
+    if(a.size==="2-5"&&(c.services<2||c.services>5))return false;
+    if(a.size==="6+"&&c.services<6)return false;
+    if(a.observed&&!c.has_observed)return false;
+    if(a.signal&&!c.signals.includes(a.signal))return false;
+    if(a.q){const q=a.q.toLowerCase();if(!c.owner_key.toLowerCase().includes(q)&&!(c.city||"").toLowerCase().includes(q))return false}
+    return true;
+  });
+}
+function sortCompanies(arr,sort){
+  const c=[...arr];
+  if(sort==="priority")return c.sort((a,b)=>b.priority-a.priority||a.owner_key.localeCompare(b.owner_key));
+  if(sort==="size")return c.sort((a,b)=>b.services-a.services||b.priority-a.priority||a.owner_key.localeCompare(b.owner_key));
+  if(sort==="exposed")return c.sort((a,b)=>b.exposed_services-a.exposed_services||b.priority-a.priority||a.owner_key.localeCompare(b.owner_key));
+  if(sort==="name")return c.sort((a,b)=>a.owner_key.localeCompare(b.owner_key));
+  return c;
+}
+function tierCounts(a){const a2={...a,tier:""};const f=filterCompanies(a2);const tc={1:0,2:0,3:0};f.forEach(c=>tc[getTier(c.priority)]++);return tc}
+
+/* ---------- brief generation (port of Python) ---------- */
+function soft(d){
+  const w=d.split(" ",1)[0],lw=w.toLowerCase();
+  if(["supports","leaks","allows"].includes(lw))return"that it "+d[0].toLowerCase()+d.slice(1);
+  if(["expired","public","anonymous","self-signed","placeholder","open","weak","directory"].includes(lw)&&w.slice(1)===w.slice(1).toLowerCase())
+    return("aeiou".includes(lw[0])?"an ":"a ")+d[0].toLowerCase()+d.slice(1);
+  return d;
+}
+function brief(c){
+  const rs=c.reasons||[];
+  const obs=rs.filter(r=>r.certainty==="observed");
+  const use=obs.length?obs:rs;
+  const who=[c.industry&&c.industry!=="unknown"?c.industry.replace(/_/g," "):"",
+             [c.city,c.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  let summary="";
+  if(use.length){
+    summary=use[0].detail;
+    if(rs.length>1)summary+=`, plus ${rs.length-1} more issue${rs.length>2?"s":""}`;
+    summary+=` across ${c.exposed_services} exposed service${c.exposed_services!==1?"s":""}.`;
+  }
+  let opener="";
+  if(use.length){
+    opener=`Hi, in a routine look at ${c.owner_key}'s internet-facing systems we noticed ${soft(use[0].detail)} on ${use[0].evidence}.`;
+    if(use.length>1)opener+=` We also saw ${soft(use[1].detail)}.`;
+    opener+=" Happy to share the full external exposure report if it's useful.";
+  }
+  return{who,summary,points:rs.slice(0,3),opener};
+}
+
+/* ---------- CSV export ---------- */
+function csvEsc(v){const s=String(v??"");return s.includes(",")||s.includes('"')||s.includes("\n")?'"'+s.replace(/"/g,'""')+'"':s}
+function generateCSV(rows){
+  const hdr=["rank","company","tier","priority","confidence","industry","state","city",
+    "reason_1","evidence_1","reason_2","evidence_2","reason_3","evidence_3","opener"];
+  const lines=[hdr.join(",")];
+  rows.forEach((r,i)=>{
+    const rs=(r.reasons||[]).concat([null,null,null]);
+    const b=brief({...r,owner_key:r.owner_key,region:r.region});
+    const cols=[i+1,r.owner_key,TIERS[getTier(r.priority)],r.priority,r.confidence,r.industry,r.region,r.city];
+    for(let j=0;j<3;j++)cols.push(rs[j]?rs[j].detail:"",rs[j]?rs[j].evidence:"");
+    cols.push(b.opener);
+    lines.push(cols.map(csvEsc).join(","));
+  });
+  return lines.join("\n");
+}
+function downloadCSV(name,csv){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+
+/* ---------- detail loading (chunked) ---------- */
+async function loadDetail(id){
+  const ci=Math.floor(id/100);
+  if(!detailCache[ci]){const r=await fetch("data/detail/"+ci+".json");if(!r.ok)throw new Error("chunk "+ci);detailCache[ci]=await r.json()}
+  return detailCache[ci][String(id)];
+}
+
+/* ---------- routing ---------- */
+function route(){
+  const h=location.hash.slice(1)||"/";
+  if(h==="/"||h==="/list")renderList();
+  else if(h.startsWith("/company/"))renderCompany(decodeURIComponent(h.slice(9)));
+  else if(h==="/shortlist")renderShortlist();
+  else if(h==="/method")renderMethod();
+  else renderList();
+}
+
+/* ---------- list page ---------- */
+function renderList(){
+  if(!DATA)return;
+  const filtered=filterCompanies(A);
+  const sorted=sortCompanies(filtered,A.sort);
+  const total=sorted.length;
+  const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  currentPage=Math.min(Math.max(1,currentPage),pages);
+  const off=(currentPage-1)*PAGE_SIZE;
+  const rows=sorted.slice(off,off+PAGE_SIZE);
+  const tc=tierCounts(A);
+
+  const sel=(n,v)=>A[n]===v?' selected':'';
+  const chk=n=>A[n]?' checked':'';
+
+  let h=`<h1>Accounts to work this week</h1>
+<p class="sub">${total.toLocaleString()} companies ${A.market==="au"?"in Australia":"worldwide"}${A.tier?" · "+TIERS[A.tier]:""}. Each reason links to the service behind it. Star accounts (☆) to build a shortlist.</p>
+<div class="tiers">`;
+  for(const t of [1,2,3]){
+    const desc=t===1?"top of the ranking: in blind labels 75% of these were worth a call":t===2?"solid gaps, work after tier 1":"minor or uncertain gaps";
+    h+=`<a href="#" data-tier="${t}" class="${A.tier==t?"on":""}"><b class="t${t}">${tc[t]||0}</b>${esc(TIERS[t])}<span>${desc}</span></a>`;
+  }
+  if(A.tier)h+='<a href="#" data-tier="" style="flex:0 0 auto;min-width:0;display:grid;place-items:center">Show all</a>';
+  h+=`</div>
+<div class="card"><form class="filters" id="ff">
+<label>Search<input type="text" name="q" value="${esc(A.q)}" placeholder="company or city"></label>
+<label>Market<select name="market"><option value="au"${sel("market","au")}>Australia</option><option value="all"${sel("market","all")}>All countries</option></select></label>
+<label>State<select name="state"><option value="">Any</option>${DATA.states.map(s=>`<option${A.state===s?" selected":""}>${esc(s)}</option>`).join("")}</select></label>
+<label>Industry<select name="industry"><option value="">Any</option>${INDUSTRIES.map(i=>`<option value="${esc(i)}"${sel("industry",i)}>${esc(i.replace(/_/g," "))}</option>`).join("")}</select></label>
+<label>Size (internet footprint)<select name="size"><option value="">Any</option>${Object.entries(SIZES).map(([k,v])=>`<option value="${esc(k)}"${sel("size",k)}>${esc(v)}</option>`).join("")}</select></label>
+<label>Has signal<select name="signal"><option value="">Any</option>${Object.entries(SIGNALS).filter(([k])=>k.startsWith("E")).map(([k,v])=>`<option value="${esc(k)}"${sel("signal",k)}>${esc(v)}</option>`).join("")}</select></label>
+<label>Owner confidence<select name="confidence"><option value="">Any</option><option value="medium"${sel("confidence","medium")}>Medium or high</option><option value="high"${sel("confidence","high")}>High only</option></select></label>
+<label>Sort by<select name="sort"><option value="priority"${sel("sort","priority")}>Priority</option><option value="exposed"${sel("sort","exposed")}>Most exposed services</option><option value="size"${sel("sort","size")}>Largest footprint</option><option value="name"${sel("sort","name")}>Name</option></select></label>
+<button type="submit">Apply</button> <a href="#" id="reset-btn">Reset</a> <a href="#" id="export-btn">Export CSV</a>
+<div class="checks"><label><input type="checkbox" name="observed" value="1"${chk("observed")}> <b>only accounts with an observed finding</b> (not just version guesses)</label></div>
+<div class="checks"><span>Excluded by default (tagged, not deleted):</span>
+<label><input type="checkbox" name="show_providers" value="1"${chk("show_providers")}> providers found by the LLM</label>
+<label><input type="checkbox" name="show_foreign" value="1"${chk("show_foreign")}> foreign-registered orgs</label>
+<label><input type="checkbox" name="show_nonbusiness" value="1"${chk("show_nonbusiness")}> government, education, hosts, ISPs, enterprise</label></div>
+</form></div>
+<table><thead><tr><th></th><th>#</th><th>Company</th><th class="num">Priority</th><th>Why now (top reasons)</th><th>Industry</th><th>Location</th><th>Owner confidence</th></tr></thead><tbody>`;
+
+  if(!rows.length){h+='<tr><td colspan="8">No companies match these filters. <a href="#" id="reset-btn2">Reset</a></td></tr>'}
+  else{let lt=0;rows.forEach((r,i)=>{
+    const tier=getTier(r.priority);
+    if(A.sort==="priority"&&tier!==lt){lt=tier;h+=`<tr class="group"><td colspan="8"><span class="t${tier}">●</span> ${esc(TIERS[tier])}</td></tr>`}
+    h+=`<tr><td><button class="star" data-star="${esc(r.owner_key)}">☆</button></td>
+<td class="num">${off+i+1}</td>
+<td><a href="#/company/${encodeURIComponent(r.owner_key)}"><b>${esc(r.owner_key)}</b></a>${r.owner_type!=="business"?`<span class="tag">${esc(r.owner_type)}</span>`:""}${r.llm_provider?'<span class="tag">provider (LLM)</span>':""}${r.foreign_org?'<span class="tag">foreign org</span>':""}
+<div class="note">${r.exposed_services} of ${r.services} service${r.services!==1?"s":""} exposed</div></td>
+<td class="num"><b>${r.priority.toFixed(1)}</b>${A.sort!=="priority"?`<div><span class="tierpill tp${tier}">${esc(TIERS[tier])}</span></div>`:""}</td>
+<td>${(r.reasons||[]).map(x=>`<div class="reason">${esc(x.detail)} <span class="pill ${esc(x.certainty)}">${esc(x.certainty)}</span> <span class="ev">${esc(x.evidence)}</span></div>`).join("")}</td>
+<td>${esc((r.industry||"unknown").replace(/_/g," "))}</td><td>${esc(r.city||"")}${r.region?", "+esc(r.region):""}</td>
+<td><span class="pill ${esc(r.confidence)}">${esc(r.confidence)}</span></td></tr>`})}
+
+  h+=`</tbody></table><div class="pager">`;
+  if(currentPage>1)h+=`<a href="#" data-page="${currentPage-1}">&larr; Previous</a>`;
+  h+=`<span class="note">Page ${currentPage} of ${pages}</span>`;
+  if(currentPage<pages)h+=`<a href="#" data-page="${currentPage+1}">Next &rarr;</a>`;
+  h+=`</div>`;
+
+  document.getElementById("app").innerHTML=h;
+  SL.paint();
+
+  document.getElementById("ff")?.addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
+    A={market:f.get("market")||"au",state:f.get("state")||"",industry:f.get("industry")||"",signal:f.get("signal")||"",
+       confidence:f.get("confidence")||"",q:(f.get("q")||"").slice(0,80),tier:A.tier,size:f.get("size")||"",
+       sort:f.get("sort")||"priority",observed:!!f.get("observed"),show_providers:!!f.get("show_providers"),
+       show_foreign:!!f.get("show_foreign"),show_nonbusiness:!!f.get("show_nonbusiness")};
+    currentPage=1;renderList()});
+  document.querySelectorAll("#reset-btn,#reset-btn2").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();
+    A={market:"au",state:"",industry:"",signal:"",confidence:"",q:"",tier:"",size:"",sort:"priority",observed:false,show_providers:false,show_foreign:false,show_nonbusiness:false};
+    currentPage=1;renderList()}));
+  document.querySelectorAll("[data-tier]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();A.tier=a.dataset.tier;currentPage=1;renderList()}));
+  document.querySelectorAll("[data-page]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();currentPage=+a.dataset.page;renderList();window.scrollTo(0,0)}));
+  document.getElementById("export-btn")?.addEventListener("click",e=>{e.preventDefault();downloadCSV("accounts.csv",generateCSV(sorted.slice(0,5000)))});
+}
+
+/* ---------- company detail page ---------- */
+async function renderCompany(key){
+  if(!DATA)return;
+  const c=DATA.companies.find(x=>x.owner_key===key);
+  if(!c){document.getElementById("app").innerHTML='<p>Company not found. <a href="#/">Back to list</a></p>';return}
+  document.getElementById("app").innerHTML='<div class="loading">Loading company details…</div>';
+  try{
+    const d=await loadDetail(c.id);if(!d)throw 0;
+    const tier=getTier(d.priority), b=brief(d);
+    let h=`<p class="note noprint"><a href="#/">&larr; All accounts</a></p>
+<div style="display:flex;align-items:flex-start;gap:12px">
+<div style="flex:1"><h1>${esc(d.owner_key)} <button class="star noprint" data-star="${esc(d.owner_key)}" style="font-size:22px">☆</button></h1>
+<p class="sub">${esc(d.city||"")}${d.region?", "+esc(d.region):""} · ${esc((d.industry||"unknown").replace(/_/g," "))} · owner confidence <span class="pill ${esc(d.confidence)}">${esc(d.confidence)}</span>
+${d.owner_type!=="business"?`<span class="tag">${esc(d.owner_type)}</span>`:""}${d.llm_provider?'<span class="tag">provider (LLM)</span>':""}${d.foreign_org?'<span class="tag">foreign org</span>':""}</p></div>
+<div style="text-align:right"><span class="tierpill tp${tier}" style="font-size:13px">${esc(TIERS[tier])}</span>
+${d.rank_au?`<div class="note" style="margin-top:4px">#${d.rank_au} of ${d.n_au} in Australia · #${d.rank_state} in ${esc(d.region)}</div>`:""}</div></div>
+
+<div class="card brief">
+<div style="display:flex;align-items:center;gap:8px"><b>Call brief</b><span style="flex:1"></span>
+<button class="noprint" onclick="window.print()" style="background:#fff;color:var(--accent);border:1px solid var(--line)">Print</button></div>
+${b.summary?`<div class="sum">${esc(b.summary)}</div>`:""}
+<div class="note" style="margin-bottom:8px">${esc(b.who)}${b.who?" · ":""}${d.services} internet-facing service${d.services!==1?"s":""} on ${d.ips} IP${d.ips!==1?"s":""}</div>
+<b style="font-size:13px">Talking points</b>
+<ol style="margin:6px 0 12px;padding-left:20px">${b.points.map(x=>`<li class="reason">${esc(x.detail)} <span class="pill ${esc(x.certainty)}">${esc(x.certainty)}</span> <span class="ev" style="cursor:pointer" onclick="document.getElementById('${esc(x.evidence)}')?.scrollIntoView({behavior:'smooth'})">${esc(x.evidence)}</span></li>`).join("")}</ol>`;
+    if(b.opener){h+=`<b style="font-size:13px">Suggested opener</b>
+<div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><p id="op" style="margin:0;flex:1;background:var(--bg);padding:10px 12px;border-radius:8px">${esc(b.opener)}</p>
+<button class="noprint" id="copy-btn">Copy</button></div>
+<p class="note">Built from the scan evidence only (no LLM). Observed = seen directly; inferred = guessed from a version string.</p>`}
+    h+=`</div>
+
+<div class="card grid">
+<div><span>Priority</span><div class="score">${d.priority.toFixed(1)}</div></div>
+<div><span>Exposure score</span><b>${d.exposure.toFixed(2)}</b><div class="note">best service + 20% of up to 3 more</div></div>
+<div><span>Value at risk</span><b>×${d.value_multiplier}</b><div class="note">sensitive access alongside real exposure</div></div>
+<div><span>Security maturity</span><b>×${d.maturity_multiplier}</b><div class="note">WAF / headers on most web services</div></div>
+<div><span>Services</span><b>${d.exposed_services} of ${d.services} exposed</b><div class="note">${d.ips} IP addresses</div></div></div>
+
+<h2>Who this is, and how we know</h2><div class="card">
+<div class="reason">Identified via <b>${esc((d.owner_method||"n/a").replace(/_/g," "))}</b> (confidence ${esc(d.confidence)}).</div>
+${d.industry_reason?`<div class="reason">Industry (LLM, ${(d.industry_conf||0).toFixed(2)}): <b>${esc((d.industry||"unknown").replace(/_/g," "))}</b> <span class="note">${esc(d.industry_reason)}</span></div>`:""}
+${d.role_reason?`<div class="reason">Customer or provider (LLM, ${(d.llm_role_conf||0).toFixed(2)}): <b>${esc(d.llm_role)}</b> <span class="note">${esc(d.role_reason)}</span></div>`:""}</div>
+
+<h2>Evidence (${d.evidence.length} service${d.evidence.length!==1?"s":""} with findings, strongest first)</h2>
+<table><thead><tr><th>Service</th><th>What it is</th><th>Names seen</th><th>Findings</th><th class="num">Service score</th></tr></thead><tbody>`;
+    for(const s of d.evidence){
+      h+=`<tr id="${esc(s.ip)}:${s.port}"><td class="ev">${esc(s.ip)}:${s.port}/${esc(s.transport)}<div class="note">${esc(s.org||"")}${s.city?" · "+esc(s.city):""}</div></td>
+<td>${esc(s.product||s.module||"")} ${esc(s.version||"")}${s.title?`<div class="note">"${esc(s.title)}"</div>`:""}</td>
+<td class="ev">${esc(s.cert_cn||"")}${s.hostname?`<div>${esc(s.hostname)}</div>`:""}</td>
+<td>${(s.findings||[]).map(f=>`<div class="reason">${esc(f.detail)} <span class="pill ${esc(f.certainty)}">${esc(f.certainty)}</span>${f.points?` <span class="note">${f.points.toFixed(1)} pts</span>`:""}</div>`).join("")}</td>
+<td class="num">${s.score.toFixed(2)}</td></tr>`}
+    h+=`</tbody></table>`;
+
+    document.getElementById("app").innerHTML=h;
+    SL.paint();
+    document.getElementById("copy-btn")?.addEventListener("click",function(){navigator.clipboard.writeText(document.getElementById("op").innerText);this.textContent="Copied"});
+  }catch(e){document.getElementById("app").innerHTML='<p style="color:var(--hot)">Error loading details. <a href="#/">Back to list</a></p>'}
+}
+
+/* ---------- shortlist page ---------- */
+function renderShortlist(){
+  if(!DATA)return;
+  const keys=SL.get();
+  const items=DATA.companies.filter(c=>keys.includes(c.owner_key)).sort((a,b)=>b.priority-a.priority);
+  let h=`<h1>My shortlist</h1>
+<p class="sub">Accounts you starred, kept in this browser only. Export them with the reasons, evidence and a suggested opener for each.</p>
+<div class="card" style="display:flex;gap:12px;align-items:center">
+<span class="note">${items.length?items.length+" account"+(items.length!==1?"s":"")+", ranked by priority":"No accounts yet. Star accounts (☆) on the list or an account page."}</span>
+<span style="flex:1"></span><a href="#" id="exp-sl">Export CSV</a> <a href="#" id="clr-sl" style="color:var(--hot)">Clear shortlist</a></div>`;
+  if(items.length){
+    h+=`<table><thead><tr><th></th><th>Company</th><th class="num">Priority</th><th>Tier</th><th>Top reason</th><th>Location</th></tr></thead><tbody>`;
+    for(const r of items){const tier=getTier(r.priority),x=(r.reasons||[])[0]||{};
+      h+=`<tr><td><button class="star on" data-star="${esc(r.owner_key)}">★</button></td>
+<td><a href="#/company/${encodeURIComponent(r.owner_key)}"><b>${esc(r.owner_key)}</b></a></td>
+<td class="num"><b>${r.priority.toFixed(1)}</b></td><td><span class="tierpill tp${tier}">${esc(TIERS[tier])}</span></td>
+<td>${esc(x.detail||"")} <span class="pill ${esc(x.certainty||"")}">${esc(x.certainty||"")}</span> <span class="ev">${esc(x.evidence||"")}</span></td>
+<td>${esc(r.city||"")}${r.region?", "+esc(r.region):""}</td></tr>`}
+    h+=`</tbody></table>`}
+  document.getElementById("app").innerHTML=h;
+  SL.paint();
+  document.getElementById("exp-sl")?.addEventListener("click",e=>{e.preventDefault();downloadCSV("shortlist.csv",generateCSV(items))});
+  document.getElementById("clr-sl")?.addEventListener("click",e=>{e.preventDefault();if(SL.get().length){SL.set([]);renderShortlist()}});
+  document.querySelectorAll("[data-star]").forEach(b=>b.addEventListener("click",()=>setTimeout(renderShortlist,0)));
+}
+
+/* ---------- method page ---------- */
+function renderMethod(){
+  if(!DATA)return;
+  document.getElementById("app").innerHTML=`
+<h1>How it works</h1><p class="sub">From one internet-scan file to a ranked list a security rep can work this week.</p>
+<div class="card"><b>Pipeline.</b> 16.9M scan records (138 GB) streamed in parallel by zstd frame → noise tagged (CDN, cloud, honeypots, empty responses; 77% of records) → each service attributed to an owner (NTLM domain, certificate name, org that owns its IP block, hostname) → 11 detectors find quotable gaps, each marked <span class="pill observed">observed</span> or <span class="pill inferred">inferred</span> → companies scored in DuckDB. One file: ~18 min on a laptop; 1,000 files/month ≈ 2.5 cores busy all month.</div>
+<div class="card"><b>Scoring.</b> A service scores its strongest finding plus 25% of the rest; a company scores its best service plus 20% of up to three more, ×1.25 when sensitive access sits beside real exposure, minus up to 30% for company-wide security maturity. Inferred findings count half. Owner confidence is shown beside the score, never multiplied in. Weights live in a config file and were tested, not just chosen.</div>
+<div class="card"><b>How we know it works</b> (60 blind hand labels): 75% of the top 20 are accounts worth calling this week; AUC 0.98 with the LLM provider filter. Removing end-of-life software detection drops the AUC to 0.53, so that signal carries the ranking. ±50% weight changes keep AUC between 0.94 and 0.99.</div>
+<div class="card"><b>LLM use, measured.</b> Two narrow tasks. Industry (Claude Sonnet 4.6): 73% accuracy vs 27% for keywords, 96% when confident; $1.68 per 1,000 companies. Customer-or-provider (Claude Haiku 4.5): 94% vs 77% for rules; $0.58 per 1,000. Both cached; the whole Australian view cost $2.23. A regulated-industry boost was tested and switched off: it didn't improve the ranking.</div>
+<div class="card"><b>Tiers for reps.</b> <i>Call this week</i> = priority ≥ ${DATA.tier1.toFixed(2)} (the score at Australian rank 20: in blind labels 75% of the top 20 were worth a call); <i>Next up</i> = ≥ ${DATA.tier2.toFixed(2)} (rank 100); <i>Monitor</i> = the rest. Fixed thresholds, so a tier means the same thing whatever you filter.</div>
+<div class="card"><b>Limits.</b> Labels judge the same evidence the score uses, not real buying. Company size is a proxy (attributed services). One scan can't show change over time; the data model supports monthly comparison.</div>`;
+}
+
+/* ---------- init ---------- */
+async function init(){
+  try{
+    const r=await fetch("data/companies.json");if(!r.ok)throw 0;
+    DATA=await r.json();
+    document.getElementById("scan-date").textContent="Scan "+DATA.scan_date;
+    route();
+  }catch(e){document.getElementById("app").innerHTML='<p style="color:var(--hot)">Failed to load data. Run <code>python scripts/build_static.py</code> first.</p>'}
+}
+window.addEventListener("hashchange",route);
+init();
+</script></body></html>
