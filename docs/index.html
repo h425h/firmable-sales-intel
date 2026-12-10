@@ -35,13 +35,35 @@ tr.group td{background:#fafbfc;font-weight:650;font-size:12px;color:var(--muted)
 .star{background:none;border:0;padding:0 4px;font-size:18px;line-height:1;cursor:pointer;color:#c4c9d1}.star.on{color:#e3a008}
 .brief{border-left:4px solid var(--accent)}.brief .sum{font-size:16px;font-weight:600;margin:4px 0 10px}
 .loading{text-align:center;padding:60px 20px;color:var(--muted)}
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh}
+#login-screen .login-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:32px;width:340px;text-align:center}
+#login-screen .login-box h1{margin:0 0 4px}#login-screen .login-box p{color:var(--muted);margin:0 0 20px;font-size:13px}
+#login-screen input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:12px}
+#login-screen button{width:100%}#login-screen .err{color:var(--hot);font-size:13px;margin-top:8px;display:none}
 @media print{header,.noprint,form.filters{display:none!important}body{background:#fff}main{padding:0}.card{border:0;padding:0}}
 </style></head><body>
-<header><span class="brand">Security sales intelligence</span>
-<nav><a href="#/">Accounts</a><a href="#/shortlist">My shortlist (<span id="sl-n">0</span>)</a><a href="#/method">How it works</a></nav>
+<div id="login-screen">
+<div class="login-box"><h1>Security sales intelligence</h1><p>Enter the access token to continue.</p>
+<form id="login-form"><input type="password" id="login-token" placeholder="Access token" autocomplete="off" autofocus>
+<button type="submit">Log in</button></form><div class="err" id="login-err">Invalid token.</div></div></div>
+<header style="display:none"><span class="brand">Security sales intelligence</span>
+<nav><a href="#/">Accounts</a><a href="#/shortlist">My shortlist (<span id="sl-n">0</span>)</a><a href="#/method">How it works</a><a href="#" id="logout-btn">Log out</a></nav>
 <span class="meta" id="scan-date"></span></header>
-<main id="app"><div class="loading">Loading data…</div></main>
+<main id="app" style="display:none"><div class="loading">Loading data…</div></main>
 <script>
+/* ---------- auth gate (SHA-256, sessionStorage) ---------- */
+const TOKEN_HASH = "5249f4fcc629efa0e6d6b2bf746b6c5de61611ce719ad61ac820fbe5c8cece66";
+async function sha256(s){const d=new TextEncoder().encode(s);const h=await crypto.subtle.digest("SHA-256",d);return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+function showApp(){document.getElementById("login-screen").style.display="none";document.querySelector("header").style.display="";document.getElementById("app").style.display="";init()}
+function showLogin(){document.getElementById("login-screen").style.display="";document.querySelector("header").style.display="none";document.getElementById("app").style.display="none"}
+document.getElementById("login-form").addEventListener("submit",async e=>{
+  e.preventDefault();const v=document.getElementById("login-token").value.trim();
+  if(await sha256(v)===TOKEN_HASH){sessionStorage.setItem("fsi_auth","1");showApp()}
+  else{document.getElementById("login-err").style.display="block";document.getElementById("login-token").value=""}
+});
+document.addEventListener("click",e=>{if(e.target.id==="logout-btn"){e.preventDefault();sessionStorage.removeItem("fsi_auth");showLogin()}});
+if(sessionStorage.getItem("fsi_auth")==="1")showApp();
+
 const PAGE_SIZE = 50;
 const SIGNALS = {
   E1_remote_access:"Remote access exposed",E2_data_exposure:"Data store or files exposed",
@@ -360,5 +382,4 @@ async function init(){
   }catch(e){document.getElementById("app").innerHTML='<p style="color:var(--hot)">Failed to load data. Run <code>python scripts/build_static.py</code> first.</p>'}
 }
 window.addEventListener("hashchange",route);
-init();
 </script></body></html>
